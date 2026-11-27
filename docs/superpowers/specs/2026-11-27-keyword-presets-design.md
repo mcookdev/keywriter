@@ -133,7 +133,9 @@ Behaviour:
 - **Rename:** refused, with the reason shown, if the name is empty, matches another preset
   ignoring case, or can't be a file name on Windows or macOS (`/ \ : * ? " < > |`, control
   characters, leading/trailing spaces or dots, Windows reserved names like `CON`, `NUL`).
-  Renaming renames the file.
+  Renaming renames the file. A case-only rename (`backstage` -> `Backstage`) is allowed: the
+  name only clashes with itself, and both file systems are case-insensitive, so it needs a
+  rename that really changes the case on disk (e.g. via a temporary name).
 - **Save:** writes the text to the preset's file (write to a temp file in the same folder, then
   rename over, so a failed save leaves the old file intact). Disabled while the text has a
   problem or has no labels.
@@ -144,6 +146,15 @@ Behaviour:
   always agree. "No labels" counts as a problem. `klassifier-ui` compiles `ui_model.rs` in by
   `#[path]` and doesn't link the library, so the label-line parser moves into a small
   dependency-free module that both `siglip.rs` and `klassifier-ui` include.
+- **Modality:** Slint has no modal windows. While Manage Presets is open, the Classify Photos
+  window ignores input (Escape, Return, clicks and its close button do nothing), so Escape in
+  Manage Presets can't cancel the classification behind it. Escape in Manage Presets acts as
+  Done.
+- **Confirmations** (Delete, Save / Discard / Cancel) are in-window `PopupWindow`s, like the
+  review window's "Discard your changes?" (`main.slint`). The Manage window is big enough that
+  clipping to it isn't a problem.
+- **Files changed outside the app** while the window is open: last write wins. The list is
+  read when the window opens; that's enough for a single-user tool.
 
 ### Classify Photos dialog changes
 
@@ -151,8 +162,14 @@ Behaviour:
 - The folder button is replaced by a button that opens Manage Presets (same size and style;
   icon and accessible label "Manage keyword presets").
 - When Manage Presets closes, the menu is listed again and selects the preset that was selected
-  in Manage Presets. If the previously chosen preset was deleted or renamed away, it falls back
-  as today (by name, else General).
+  in Manage Presets. If the previously chosen preset was deleted, it falls back as today (by
+  name, else General).
+- **Renames reach the remembered choice even on Cancel.** `Options.lua` saves `prefs.labelSet`
+  only on OK today, so a rename (legacy clash or in Manage Presets) followed by Cancel would
+  leave the old name remembered, and next time it would silently fall back to the built-in or
+  General. So the dialog writes the remembered preset's current name on every outcome
+  (`LABELSET` on Cancel too: the remembered name after renames, or none if it was deleted),
+  and `Options.lua` saves it whatever the result.
 - The "No label sets" problem message now points at the manage button instead of the folder.
 - The rest is unchanged: hints, "Use only the hints", the remembered choice, and the output
   protocol (`LABELSET` / `LABELFILE` lines, read by `Options.lua`), apart from the added
@@ -169,7 +186,9 @@ are, so remembered choices and existing folders keep working.
 In `klassifier/tests/ui_model.rs`, unit tests for: listing (both folders, order, no override),
 legacy clash renaming, name validation (each refusal case), unique-name generation
 (`Untitled 2`, `copy 2`), the shared label-text validator (matches `read_labels` errors and line
-numbers), and save/rename/delete on a temp folder. The window itself is checked with the
+numbers), save/rename (including case-only)/delete on a temp folder, mapping the remembered
+name through renames, and the options output on Cancel carrying `LABELSET`. The window itself
+is checked with the
 existing `--screenshot` mechanism.
 
 ## Constraints
@@ -188,7 +207,10 @@ existing `--screenshot` mechanism.
   open, as long as it looks like the mockup. A separate window is the expectation.
 - Line endings and BOM on save (`read_labels` accepts both; keep it consistent per platform).
 - The exact icons (lock, manage button) and the confirmation dialogs' look, within the dark
-  theme.
+  theme. Draw icons as Slint `Path`s like the folder button: the mockup's emoji won't render
+  reliably with femtovg/software rendering.
+- The editor's monospace font: name one per platform (`report.slint` uses `Consolas`, which
+  macOS doesn't have; `Menlo` there).
 - Keyboard shortcuts (e.g. Ctrl/Cmd+S to save) if cheap.
 - Code structure: where the preset file operations live (likely `ui_model.rs` or a new module
   in the library, so they're testable).
