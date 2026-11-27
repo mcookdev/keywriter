@@ -34,7 +34,7 @@ extract = mkdir -p $(@D) && python3 -I -c 'import sys, zipfile; open(sys.argv[3]
 # $(call extract-tgz,<tgz>,<member>): the same for a .tgz.
 extract-tgz = mkdir -p $(@D) && python3 -I -c 'import sys, tarfile; open(sys.argv[3], "wb").write(tarfile.open(sys.argv[1]).extractfile(sys.argv[2]).read())' $(1) $(2) $@
 
-.PHONY: all bump build cargo-build lint test clippy fetch dist check-version deploy reveal ui-demo clean
+.PHONY: all bump build cargo-build clean-stale lint test clippy fetch dist check-version deploy reveal ui-demo clean
 
 all: deploy
 
@@ -43,7 +43,12 @@ all: deploy
 # builds $(LUAC)).
 include mk/$(PLATFORM).mk
 
-cargo-build:
+# Each version would otherwise leave its builds behind in klassifier/target (about 0.5 GB a
+# version): when the version changes, the crate's old outputs go first (tools/clean-stale.sh).
+clean-stale:
+	@tools/clean-stale.sh
+
+cargo-build: clean-stale
 	cd klassifier && cargo build --release --target $(TARGET)
 
 build: cargo-build $(PACKAGE)
@@ -57,13 +62,13 @@ lint: $(LUAC_DEP)
 		echo "Skipping Lua syntax check: $(LUAC) not found ($(LUAC_HINT))"; \
 	fi
 
-test: lint
+test: lint clean-stale
 	cd klassifier && cargo fmt --check
 	cd klassifier && cargo clippy $(TEST_FLAGS) --all-targets -- -D warnings
 	cd klassifier && cargo test $(TEST_FLAGS)
 
 # The deployed build, the review window and platform-specific code included.
-clippy:
+clippy: clean-stale
 	cd klassifier && cargo clippy --release --target $(TARGET) --all-targets -- -D warnings
 
 fetch: $(RUNTIME) $(MODELS)

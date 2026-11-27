@@ -88,6 +88,12 @@ stops unless the two files agree and both the version and `build` are newer than
 version deployed to that folder (see [CLAUDE.md](CLAUDE.md)). Each platform's
 deploy folder keeps its own record, so one version can be deployed to both.
 
+Cargo builds each version as new files, so the first build of a new version
+(`make test`, `make clippy` or `make build`) first deletes the klassifier crate's old
+build outputs in `klassifier/target` (`tools/clean-stale.sh`); the dependencies stay
+built. Debug builds keep full debug info for this crate and only line numbers for the
+dependencies, which keeps the test programs small.
+
 Build and deploy:
 
 ```bash

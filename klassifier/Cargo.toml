@@ -1,6 +1,6 @@
 [package]
 name = "klassifier"
-version = "3.8.0"
+version = "3.8.1"
 edition = "2021"
 license = "MIT"
 
@@ -33,6 +33,12 @@ tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-
 [build-dependencies]
 winresource = "0.1"
 slint-build = { version = "1.18.1", optional = true }
+
+# Debug builds (make test): full debug info for this crate, so a debugger can step and show
+# variables; only line numbers for the dependencies (backtraces still name file and line).
+# Their full debug info made each test program about 230 MB.
+[profile.dev.package."*"]
+debug = "line-tables-only"
 
 [profile.release]
 strip = true
