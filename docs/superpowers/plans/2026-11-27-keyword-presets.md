@@ -104,7 +104,19 @@ results in this plan under "Spike results", then `git checkout -- . && git clean
   commit only the "Spike results" section of this plan:
   `git commit -am "Keyword presets plan: spike results"`.
 
-**Spike results:** *(filled in by Task 0)*
+**Spike results** (Windows, 2026-11-27, checked by the user):
+1. Two windows work; hiding the second returns to the options window, `run()` continues. No fallback needed.
+2. The overlay (`#00000055` + `TouchArea`) blocks clicks, Escape and close. But the Hints
+   `LineEdit` keeps focus and its caret blinks under the scrim: move focus to `keys`
+   (the FocusScope) when `blocked` turns on, back to `hints-edit` when it turns off.
+3. Typing in a 600-line `TextEdit` is smooth. Read-only: `read-only: true` plus `opacity: 0.7`
+   on a wrapping `Rectangle` (not objected to).
+4. `Consolas` and the lock `Path` (`M 2.5 5.5 L 2.5 3.5 A 2.5 2.5 0 0 1 7.5 3.5 L 7.5 5.5 M 1 5.5 L 9 5.5 L 9 11 L 1 11 Z`,
+   10 x 12, stroke `#c8c8c8` 1.1px) render well.
+5. `PopupWindow` works and blocks the window, but looked off-centre (~20 px right) and the
+   user disliked right-aligned buttons: give popups an explicit `width` and `height`, centre
+   with `(root.width - <w>) / 2`, and centre the buttons (`alignment: center`).
+6. Ctrl+S reaches a FocusScope around the `TextEdit` as `event.modifiers.control && (event.text == "s" || event.text == "S")`.
 
 ---
 
