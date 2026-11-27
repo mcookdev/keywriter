@@ -5,7 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use klassifier::presets::{
-    check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets, read_preset_text, Preset,
+    check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets, name_problem,
+    read_preset_text, rename_preset, save_preset, Preset,
 };
 
 fn write_files(dir: &Path, names: &[&str]) {
@@ -173,4 +174,78 @@ fn checks_a_long_preset_quickly() {
     let start = std::time::Instant::now();
     assert_eq!(check_preset_text(&text), None);
     assert!(start.elapsed() < std::time::Duration::from_millis(50), "{:?}", start.elapsed());
+}
+
+#[test]
+fn name_rules() {
+    let p = [preset("General", true), preset("Beach", false), preset("Backstage", false)];
+    let problem = |name: &str| name_problem(name, &p, None);
+    assert_eq!(problem("").as_deref(), Some("Enter a name."));
+    assert_eq!(problem("   ").as_deref(), Some("Enter a name."));
+    for name in [" Shore", "Shore ", ".Shore", "Shore."] {
+        assert_eq!(problem(name).as_deref(), Some("A name can't start or end with a space or a dot."), "{name:?}");
+    }
+    for name in ["a/b", "a\\b", "a:b", "a*b", "a?b", "a\"b", "a<b", "a>b", "a|b", "a\tb"] {
+        assert_eq!(
+            problem(name).as_deref(),
+            Some("A name can't contain / \\ : * ? \" < > | or control characters."),
+            "{name:?}"
+        );
+    }
+    for name in ["CON", "nul", "Com1", "lpt9", "aux.txt"] {
+        assert_eq!(problem(name), Some(format!("\"{name}\" is a reserved name on Windows.")), "{name:?}");
+    }
+    assert_eq!(problem("console"), None);
+    assert_eq!(problem(&"x".repeat(101)).as_deref(), Some("Keep the name to 100 characters or fewer."));
+    assert_eq!(problem(&"x".repeat(100)), None);
+    assert_eq!(problem("general").as_deref(), Some("There's already a preset called \"General\"."));
+    assert_eq!(name_problem("backstage", &p, Some("Backstage")), None, "a case-only rename of itself");
+    assert_eq!(
+        name_problem("general", &p, Some("Beach")).as_deref(),
+        Some("There's already a preset called \"General\".")
+    );
+    assert_eq!(problem("Shore"), None);
+}
+
+#[test]
+fn saves_atomically_and_lists_the_result() {
+    let (_root, builtin, user) = folders();
+    let path = save_preset(&user, "Shore", "dog\ncat").unwrap();
+    assert_eq!(path, user.join("Shore.txt"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), "dog\ncat\n");
+    save_preset(&user, "Shore", "sea\n").unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "sea\n");
+    let left: Vec<_> = fs::read_dir(&user).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert_eq!(left, [std::ffi::OsString::from("Shore.txt")]);
+    assert_eq!(names(&list_presets(&builtin, &user).presets), ["Shore"]);
+}
+
+#[test]
+fn save_failure_keeps_the_old_file() {
+    let (_root, _, user) = folders();
+    save_preset(&user, "Shore", "old\n").unwrap();
+    // A folder where the temp file goes: the save can't write it.
+    fs::create_dir(user.join(".Shore.saving")).unwrap();
+    assert!(save_preset(&user, "Shore", "new\n").is_err());
+    assert_eq!(fs::read_to_string(user.join("Shore.txt")).unwrap(), "old\n");
+}
+
+#[test]
+fn renames_including_case_only() {
+    let (_root, builtin, user) = folders();
+    write_files(&builtin, &["General.txt"]);
+    write_files(&user, &["Beach.txt", "Other.txt"]);
+    let listing = list_presets(&builtin, &user).presets;
+    let beach = listing.iter().find(|p| p.name == "Beach").unwrap().clone();
+    let lower = rename_preset(&beach, "beach").unwrap();
+    assert_eq!((lower.name.as_str(), lower.path.clone()), ("beach", user.join("beach.txt")));
+    let files: Vec<String> =
+        fs::read_dir(&user).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert!(files.contains(&"beach.txt".to_string()) && !files.contains(&"Beach.txt".to_string()), "{files:?}");
+    let shore = rename_preset(&lower, "Shore").unwrap();
+    assert_eq!(fs::read_to_string(&shore.path).unwrap(), "label\n");
+    assert!(!lower.path.exists());
+    assert_eq!(rename_preset(&shore, "Other").unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+    assert!(shore.path.exists());
+    assert_eq!(rename_preset(&listing[0], "Mine").unwrap_err().kind(), io::ErrorKind::PermissionDenied);
 }

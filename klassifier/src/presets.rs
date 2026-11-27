@@ -179,3 +179,77 @@ pub fn check_preset_text(text: &str) -> Option<String> {
     }
     (labels == 0).then(|| "Add at least one keyword, one per line.".to_string())
 }
+
+/// The longest preset name, in characters.
+const MAX_NAME: usize = 100;
+
+/// Why `name` can't be a preset's name, or None. `current`: the preset being renamed, which
+/// `name` may match ignoring case (a case-only rename).
+pub fn name_problem(name: &str, presets: &[Preset], current: Option<&str>) -> Option<String> {
+    if name.trim().is_empty() {
+        return Some("Enter a name.".into());
+    }
+    let ends = [name.chars().next(), name.chars().last()];
+    if ends.iter().flatten().any(|&c| c == ' ' || c == '.') {
+        return Some("A name can't start or end with a space or a dot.".into());
+    }
+    if name.chars().any(|c| "/\\:*?\"<>|".contains(c) || c.is_control()) {
+        return Some("A name can't contain / \\ : * ? \" < > | or control characters.".into());
+    }
+    let stem = name.split('.').next().unwrap_or(name).to_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit()
+            && stem.as_bytes()[3] != b'0');
+    if reserved {
+        return Some(format!("\"{name}\" is a reserved name on Windows."));
+    }
+    if name.chars().count() > MAX_NAME {
+        return Some(format!("Keep the name to {MAX_NAME} characters or fewer."));
+    }
+    let other = presets.iter().find(|p| same_name(&p.name, name) && !current.is_some_and(|c| same_name(c, &p.name)));
+    other.map(|p| format!("There's already a preset called \"{}\".", p.name))
+}
+
+/// Saves `text` as the user preset `name` in `user_dir` (creating the folder), with "\n" line
+/// ends and a final "\n". Written to ".<name>.saving" first and renamed over the preset, so a
+/// failed save leaves the old file as it was.
+pub fn save_preset(user_dir: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
+    let mut body = text.replace("\r\n", "\n");
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    fs::create_dir_all(user_dir)?;
+    let temp = user_dir.join(format!(".{name}.saving"));
+    let path = user_dir.join(format!("{name}.txt"));
+    fs::write(&temp, body)?;
+    fs::rename(&temp, &path).inspect_err(|_| {
+        let _ = fs::remove_file(&temp);
+    })?;
+    Ok(path)
+}
+
+/// Renames a user preset's file to `new_name`. A case-only change goes through a temporary
+/// name, which case-insensitive file systems need to change the case on disk. Won't replace
+/// another file.
+pub fn rename_preset(preset: &Preset, new_name: &str) -> io::Result<Preset> {
+    if preset.builtin {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "built-in presets can't be renamed"));
+    }
+    let dir = preset.path.parent().unwrap_or(Path::new("."));
+    let path = dir.join(format!("{new_name}.txt"));
+    if same_name(&preset.name, new_name) {
+        if preset.name != new_name {
+            let temp = dir.join(format!(".{new_name}.renaming"));
+            fs::rename(&preset.path, &temp)?;
+            fs::rename(&temp, &path)?;
+        }
+    } else {
+        if path.exists() {
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} already exists", path.display())));
+        }
+        fs::rename(&preset.path, &path)?;
+    }
+    Ok(Preset { name: new_name.to_string(), path, builtin: false })
+}
