@@ -104,6 +104,10 @@ function Options.ask(context, photoCount)
 		LrDialogs.message('Classify Photos', 'The options window failed:\n' .. why, 'critical')
 		return nil
 	end
+	-- On Cancel, LABELSET is the remembered preset's name after any renames ('' if it's gone).
+	if result == 'cancel' and chosen.labelSet ~= nil then
+		prefs.labelSet = chosen.labelSet ~= '' and chosen.labelSet or nil
+	end
 	if result ~= 'ok' then return nil end
 	-- The set's file must be one of the label sets, unless only the hints are used.
 	local file = chosen.labelFile

@@ -77,8 +77,10 @@
 //! ```
 //!
 //! The keyword presets are the `.txt` files in the two folders (`presets::list_presets`), listed
-//! again each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET (name)
-//! and LABELFILE (path) of the set chosen, the HINTS and ONLYHINTS, plus a WINDOW line.
+//! again each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET
+//! (name) and LABELFILE (path) of the preset chosen, the HINTS and ONLYHINTS, plus a WINDOW line.
+//! For cancel it writes LABELSET with the remembered preset's name after any renames (a user
+//! file renamed "<name> (mine)"), empty if it's gone, for the plugin to remember instead.
 //!
 //! Lines starting with `#` are informational. Readers ignore unknown lines and extra fields.
 
@@ -575,15 +577,21 @@ pub struct OptionsChoice {
     pub only_hints: bool,
 }
 
-/// The options dialog's output: `outcome` (Ok or Cancel), what was chosen, where it was.
+/// The options dialog's output: `outcome` (Ok or Cancel), what was chosen, where it was. With no
+/// choice (Cancel), LABELSET is `remembered`, the remembered preset's name after any renames
+/// (empty when it's gone), for the plugin to remember instead.
 pub fn write_options_result(
     out: &mut impl Write,
     outcome: Outcome,
     choice: Option<&OptionsChoice>,
+    remembered: Option<&str>,
     window: Option<Geometry>,
 ) -> io::Result<()> {
     writeln!(out, "#klassifier-ui\t{}", env!("CARGO_PKG_VERSION"))?;
     writeln!(out, "RESULT\t{}", outcome.as_str())?;
+    if choice.is_none() {
+        writeln!(out, "LABELSET\t{}", remembered.unwrap_or_default().replace(['\t', '\r', '\n'], " "))?;
+    }
     if let Some(choice) = choice {
         writeln!(out, "LABELSET\t{}", choice.label_set.replace(['\t', '\r', '\n'], " "))?;
         writeln!(out, "LABELFILE\t{}", choice.label_file.display().to_string().replace(['\t', '\r', '\n'], " "))?;

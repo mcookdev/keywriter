@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klassifier::presets::{list_presets, Preset};
+use klassifier::presets::{current_name, list_presets, Preset};
 
 fn write_files(dir: &Path, names: &[&str]) {
     fs::create_dir_all(dir).unwrap();
@@ -72,4 +72,20 @@ fn missing_folders_list_nothing() {
     let (_root, builtin, user) = folders();
     let l = list_presets(&builtin, &user);
     assert!(l.presets.is_empty() && l.renamed.is_empty());
+}
+
+fn preset(name: &str, builtin: bool) -> Preset {
+    Preset { name: name.into(), path: PathBuf::from(format!("/p/{name}.txt")), builtin }
+}
+
+#[test]
+fn current_name_follows_renames() {
+    let presets = [preset("General", true), preset("General (mine)", false), preset("Beach", false)];
+    let r = vec![("General".to_string(), "General (mine)".to_string())];
+    assert_eq!(current_name(Some("General"), &r, &presets).as_deref(), Some("General (mine)"));
+    assert_eq!(current_name(Some("Beach"), &r, &presets).as_deref(), Some("Beach"));
+    assert_eq!(current_name(Some("Gone"), &r, &presets), None);
+    assert_eq!(current_name(None, &r, &presets), None);
+    let chain = vec![("a".to_string(), "b".to_string()), ("b".to_string(), "Beach".to_string())];
+    assert_eq!(current_name(Some("a"), &chain, &presets).as_deref(), Some("Beach"));
 }

@@ -92,3 +92,15 @@ pub fn list_presets(builtin_dir: &Path, user_dir: &Path) -> Listing {
     presets.sort_by_key(key);
     Listing { presets, renamed }
 }
+
+/// The remembered preset's name now: `remembered` after the renames in `renamed`, in order,
+/// if a preset of that name still exists.
+pub fn current_name(remembered: Option<&str>, renamed: &[(String, String)], presets: &[Preset]) -> Option<String> {
+    let mut name = remembered?.to_string();
+    for (old, new) in renamed {
+        if *old == name {
+            name = new.clone();
+        }
+    }
+    presets.iter().any(|p| p.name == name).then_some(name)
+}

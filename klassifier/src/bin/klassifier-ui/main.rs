@@ -561,17 +561,22 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
     let closed: Rc<RefCell<Closed>> = Rc::new(RefCell::new((Outcome::Cancel, None, None)));
     // The sets in the menu, listed again each time it opens (the user may have added some).
     let sets: Rc<RefCell<Vec<presets::Preset>>> = Rc::default();
+    // User presets renamed so far (old name, new name), to follow the remembered one.
+    let renamed: Rc<RefCell<Vec<(String, String)>>> = Rc::default();
     let make = || -> Result<OptionsWindow> {
         let ui = OptionsWindow::new()?;
         let model = Rc::new(VecModel::<SharedString>::default());
         ui.set_sets(ModelRc::from(model.clone() as Rc<dyn Model<Data = SharedString>>));
         // Lists the sets and keeps `current` (by name, else the default set) selected.
         let refresh = {
-            let (weak, sets, model) = (ui.as_weak(), sets.clone(), model.clone());
+            let (weak, sets, model, renamed) = (ui.as_weak(), sets.clone(), model.clone(), renamed.clone());
             let (builtin, user) = (input.builtin_dir.clone(), input.user_dir.clone());
             move |current: Option<String>| {
                 let Some(ui) = weak.upgrade() else { return };
-                let listed = presets::list_presets(&builtin, &user).presets;
+                let listing = presets::list_presets(&builtin, &user);
+                renamed.borrow_mut().extend(listing.renamed.iter().cloned());
+                let current = presets::current_name(current.as_deref(), &listing.renamed, &listing.presets);
+                let listed = listing.presets;
                 let index = current.and_then(|name| listed.iter().position(|s| s.name == name)).unwrap_or(0);
                 model.set_vec(listed.iter().map(|s| SharedString::from(s.name.as_str())).collect::<Vec<_>>());
                 ui.set_set_index(index as i32);
@@ -651,7 +656,8 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
     win::place(&ui, input.window, Fit::Fixed(w, h));
     ui.run()?;
     let (outcome, choice, window) = closed.borrow().clone();
-    ui_model::write_options_result(&mut io::stdout().lock(), outcome, choice.as_ref(), window)?;
+    let remembered = presets::current_name(input.label_set.as_deref(), &renamed.borrow(), &sets.borrow());
+    ui_model::write_options_result(&mut io::stdout().lock(), outcome, choice.as_ref(), remembered.as_deref(), window)?;
     Ok(())
 }
 

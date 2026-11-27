@@ -415,15 +415,23 @@ fn writes_the_options_chosen() {
         only_hints: false,
     };
     let mut out = Vec::new();
-    write_options_result(&mut out, Outcome::Ok, Some(&choice), None).unwrap();
+    write_options_result(&mut out, Outcome::Ok, Some(&choice), Some("Other"), None).unwrap();
     let text = String::from_utf8(out).unwrap();
     assert_eq!(
         &text.lines().collect::<Vec<_>>()[1..],
         ["RESULT\tok", "LABELSET\tFashion", "LABELFILE\t/sets/Fashion.txt", "HINTS\ta,\\nb", "ONLYHINTS\t0"]
     );
     let mut out = Vec::new();
-    write_options_result(&mut out, Outcome::Cancel, None, None).unwrap();
-    assert_eq!(&String::from_utf8(out).unwrap().lines().collect::<Vec<_>>()[1..], ["RESULT\tcancel"]);
+    write_options_result(&mut out, Outcome::Cancel, None, None, None).unwrap();
+    assert_eq!(&String::from_utf8(out).unwrap().lines().collect::<Vec<_>>()[1..], ["RESULT\tcancel", "LABELSET\t"]);
+}
+
+#[test]
+fn cancel_writes_the_remembered_preset() {
+    let mut out = Vec::new();
+    write_options_result(&mut out, Outcome::Cancel, None, Some("General (mine)"), None).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert_eq!(&text.lines().collect::<Vec<_>>()[1..], ["RESULT\tcancel", "LABELSET\tGeneral (mine)"]);
 }
 
 #[test]
