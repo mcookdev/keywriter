@@ -1,7 +1,7 @@
 # Nature: wildlife, landscapes and close-ups.
 #
 # One label per line; blank lines and lines starting with # are ignored.
-# Pick this set in the Classify Photos dialog, alone or with hints.
+# Pick this preset in the Classify Photos dialog, alone or with hints.
 #
 # "label => Parent > Child" makes the label's keyword "Child" under "Parent"
 # in Lightroom. Only the label is shown to the model. Labels without "=>"

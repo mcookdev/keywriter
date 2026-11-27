@@ -214,3 +214,22 @@ existing `--screenshot` mechanism.
 - Keyboard shortcuts (e.g. Ctrl/Cmd+S to save) if cheap.
 - Code structure: where the preset file operations live (likely `ui_model.rs` or a new module
   in the library, so they're testable).
+
+## Revision 2 (2026-11-27, after the first Lightroom test)
+
+The user asked for these changes after trying 3.5.x:
+
+- **Autosave.** Edits save 750 ms after typing stops, and before leaving the preset (another
+  preset, +, ⧉, Done, Esc, the close button). Save, Revert and Ctrl+S are gone. Validation
+  stays: text with a problem isn't saved, and leaving it asks "Keep Editing / Discard
+  Changes", saying why (`presets::leave_action`). A failed save asks the same way. A new
+  preset left empty is dropped without asking.
+- **Duplicate** starts renaming the copy, as New does.
+- **Built-ins** show their text in a scroll-only view: no cursor, no selection.
+- **Hiding built-ins:** each built-in has a "Show in menu" checkbox (per preset, the user's
+  choice). Hidden built-ins stay in the manager, dimmed, and are left out of the Classify
+  Photos menu. Names are kept in `.hidden-presets` in the user folder (not a `.txt`, so not a
+  preset). A remembered preset that's now hidden falls back to the first one in the menu.
+- **Name:** the window is the "Keyword Presets Manager".
+- Renaming keeps the typed name when focus leaves the name box (the user's test showed that
+  clicking away lost it) and before any action that leaves the preset.

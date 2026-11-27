@@ -1,7 +1,7 @@
 # City and Street: cityscapes, architecture and street photography.
 #
 # One label per line; blank lines and lines starting with # are ignored.
-# Pick this set in the Classify Photos dialog, alone or with hints.
+# Pick this preset in the Classify Photos dialog, alone or with hints.
 
 # Cityscapes
 City Skyline

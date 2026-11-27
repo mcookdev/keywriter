@@ -5,8 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use klassifier::presets::{
-    after_answer, check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets,
-    name_problem, read_preset_text, rename_preset, retarget, save_preset, Answer, Pending, Preset,
+    check_preset_text, current_name, delete_preset, duplicate_preset, free_name, leave_action, list_presets,
+    menu_presets, name_problem, read_hidden, read_preset_text, rename_preset, retarget, save_preset, set_hidden, Leave,
+    Pending, Preset,
 };
 
 fn write_files(dir: &Path, names: &[&str]) {
@@ -251,13 +252,13 @@ fn renames_including_case_only() {
 }
 
 #[test]
-fn pending_actions_wait_for_unsaved_answer() {
-    assert_eq!(after_answer(Pending::Close, None, false, false), Some(Pending::Close));
-    assert_eq!(after_answer(Pending::Select(2), None, true, false), None, "must ask first");
-    assert_eq!(after_answer(Pending::New, Some(Answer::Discard), true, false), Some(Pending::New));
-    assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, false), None, "the save failed");
-    assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, true), Some(Pending::Close));
-    assert_eq!(after_answer(Pending::Duplicate, Some(Answer::Cancel), true, true), None);
+fn leaving_saves_drops_or_asks() {
+    // leave_action(dirty, has a problem, a new preset with nothing typed)
+    assert_eq!(leave_action(false, false, false), Leave::Go);
+    assert_eq!(leave_action(false, true, false), Leave::Go, "nothing to save");
+    assert_eq!(leave_action(true, false, false), Leave::SaveFirst);
+    assert_eq!(leave_action(true, true, false), Leave::Ask, "can't be saved: keep editing or discard");
+    assert_eq!(leave_action(true, true, true), Leave::DropDraft, "an empty new preset goes quietly");
 }
 
 #[test]
@@ -289,4 +290,28 @@ fn retarget_follows_the_clicked_preset_after_a_relist() {
         "Backstage is still there"
     );
     assert_eq!(retarget(Pending::Select(2), &before, &after[..3]), None, "Roller Derby is gone");
+}
+
+#[test]
+fn hidden_builtins_are_remembered_in_the_user_folder() {
+    let (_root, _, user) = folders();
+    assert!(read_hidden(&user).is_empty(), "no file yet");
+    set_hidden(&user, "Wedding", true).unwrap();
+    set_hidden(&user, "Sports", true).unwrap();
+    set_hidden(&user, "wedding", true).unwrap();
+    assert_eq!(read_hidden(&user), ["Wedding", "Sports"], "once each, ignoring case");
+    set_hidden(&user, "WEDDING", false).unwrap();
+    assert_eq!(read_hidden(&user), ["Sports"]);
+    // Not a preset file: list_presets doesn't see it.
+    assert!(list_presets(&user, &user).presets.is_empty());
+}
+
+#[test]
+fn the_menu_leaves_out_hidden_builtins_only() {
+    let presets = [preset("General", true), preset("Wedding", true), preset("wedding party", false)];
+    let names = |p: Vec<Preset>| p.into_iter().map(|p| p.name).collect::<Vec<_>>();
+    assert_eq!(names(menu_presets(&presets, &["wedding".to_string()])), ["General", "wedding party"]);
+    assert_eq!(names(menu_presets(&presets, &[])), ["General", "Wedding", "wedding party"]);
+    // A user preset isn't hidden by a name in the file.
+    assert_eq!(names(menu_presets(&presets, &["wedding party".to_string()])), ["General", "Wedding", "wedding party"]);
 }

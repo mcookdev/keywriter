@@ -1,11 +1,13 @@
-// Manage Presets: the keyword presets on the left (built-ins locked), the selected one's text
-// on the right, editable for the user's own. Opened from the Classify Photos dialog. See
-// src/bin/klassifier-ui/presets_window.rs.
-import { Button, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+// The Keyword Presets Manager: the keyword presets on the left (built-ins locked), the
+// selected one's text on the right, editable for the user's own and saved as it's typed.
+// Opened from the Classify Photos dialog. See src/bin/klassifier-ui/presets_window.rs.
+import { Button, CheckBox, LineEdit, ListView, ScrollView, TextEdit } from "std-widgets.slint";
 
 export struct PresetRow {
     name: string,
     builtin: bool,
+    // A built-in left out of the Classify Photos menu.
+    hidden: bool,
 }
 
 // A padlock, for built-in presets.
@@ -61,7 +63,7 @@ component IconButton inherits Rectangle {
 }
 
 export component PresetsWindow inherits Window {
-    title: "Keyword Presets";
+    title: "Keyword Presets Manager";
     icon: @image-url("../assets/klassifier.png");
     preferred-width: 720px;
     preferred-height: 480px;
@@ -92,11 +94,15 @@ export component PresetsWindow inherits Window {
     callback duplicate();
     // Delete was confirmed.
     callback delete();
-    callback save();
-    callback revert();
+    // The text was typed in (Rust saves it once typing pauses).
+    callback edited();
+    // "Show in menu" was ticked or unticked for the selected built-in.
+    callback show-in-menu(bool);
     // A new name that name-problem allows.
     callback rename(string);
-    // To "Save your changes?": 0 Save, 1 Discard, 2 Cancel.
+    // Why the edits can't be saved, for ask-unsaved.
+    in property <string> unsaved-reason;
+    // To ask-unsaved: 0 Keep Editing, 1 Discard Changes.
     callback unsaved-answer(int);
     callback done();
 
@@ -104,7 +110,6 @@ export component PresetsWindow inherits Window {
     property <bool> editable: !root.current.builtin && !root.locked;
     out property <bool> dirty: root.editable && (root.draft || root.edit-text != root.original-text);
     out property <string> problem: !root.editable ? "" : root.problem-with(root.edit-text);
-    property <bool> can-save: root.dirty && root.problem == "";
     property <bool> renaming;
 
     public function confirm-delete() {
@@ -148,12 +153,6 @@ export component PresetsWindow inherits Window {
                 }
                 return accept;
             }
-            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
-                if (root.can-save) {
-                    root.save();
-                }
-                return accept;
-            }
             return reject;
         }
 
@@ -186,7 +185,7 @@ export component PresetsWindow inherits Window {
                                 Text {
                                     horizontal-stretch: 1;
                                     text: i == root.selected && root.dirty ? row.name + " •" : row.name;
-                                    color: i == root.selected ? #ffffff : #d8d8d8;
+                                    color: row.hidden ? (i == root.selected ? #b0b0b0 : #808080) : i == root.selected ? #ffffff : #d8d8d8;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -290,18 +289,47 @@ export component PresetsWindow inherits Window {
                         Rectangle {
                             horizontal-stretch: 1;
                         }
+                        if root.current.builtin: CheckBox {
+                            text: "Show in menu";
+                            checked: !root.current.hidden;
+                            toggled => {
+                                root.show-in-menu(self.checked);
+                            }
+                        }
                     }
                     Rectangle {
                         vertical-stretch: 1;
-                        opacity: root.editable ? 1.0 : 0.7;
                         editor := TextEdit {
                             width: 100%;
                             height: 100%;
+                            visible: root.editable;
+                            enabled: root.editable;
                             text <=> root.edit-text;
-                            read-only: !root.editable;
                             wrap: no-wrap;
                             font-family: root.mono-font;
                             font-size: 12px;
+                            edited => {
+                                root.edited();
+                            }
+                        }
+                        // Built-in (or unreadable) text: scrolls, but no cursor to type with.
+                        if !root.editable: Rectangle {
+                            border-radius: 4px;
+                            border-width: 1px;
+                            border-color: #3c3c3c;
+                            background: #232323;
+                            ScrollView {
+                                content-width: max(self.visible-width, view-text.preferred-width + 20px);
+                                content-height: view-text.preferred-height + 16px;
+                                view-text := Text {
+                                    x: 10px;
+                                    y: 8px;
+                                    text: root.edit-text;
+                                    font-family: root.mono-font;
+                                    font-size: 12px;
+                                    color: #a8a8a8;
+                                }
+                            }
                         }
                     }
                     if root.problem != "": Text {
@@ -325,20 +353,6 @@ export component PresetsWindow inherits Window {
                     color: #e8b85a;
                     vertical-alignment: center;
                     overflow: elide;
-                }
-                if root.editable: Button {
-                    text: "Revert";
-                    enabled: root.dirty && !root.draft;
-                    clicked => {
-                        root.revert();
-                    }
-                }
-                if root.editable: Button {
-                    text: "Save";
-                    enabled: root.can-save;
-                    clicked => {
-                        root.save();
-                    }
                 }
                 Button {
                     text: "Done";
@@ -397,10 +411,10 @@ export component PresetsWindow inherits Window {
     }
 
     unsaved := PopupWindow {
-        width: 380px;
-        height: 104px;
-        x: (root.width - 380px) / 2;
-        y: (root.height - 104px) / 2;
+        width: 420px;
+        height: 132px;
+        x: (root.width - 420px) / 2;
+        y: (root.height - 132px) / 2;
         close-policy: no-auto-close;
         Rectangle {
             background: #1e1e1e;
@@ -409,11 +423,17 @@ export component PresetsWindow inherits Window {
             border-radius: 4px;
             VerticalLayout {
                 padding: 16px;
-                spacing: 14px;
+                spacing: 10px;
                 Text {
-                    text: "Save your changes to \"\{root.current.name}\"?";
+                    text: "Your changes to \"\{root.current.name}\" can't be saved.";
                     color: #e0e0e0;
                     font-size: 13px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.unsaved-reason;
+                    color: #a0a0a0;
                     horizontal-alignment: center;
                     overflow: elide;
                 }
@@ -421,26 +441,19 @@ export component PresetsWindow inherits Window {
                     alignment: center;
                     spacing: 8px;
                     Button {
-                        text: "Cancel";
-                        clicked => {
-                            unsaved.close();
-                            root.unsaved-answer(2);
-                        }
-                    }
-                    Button {
-                        text: "Discard";
+                        text: "Discard Changes";
                         clicked => {
                             unsaved.close();
                             root.unsaved-answer(1);
                         }
                     }
                     Button {
-                        text: "Save";
+                        text: "Keep Editing";
                         primary: true;
-                        enabled: root.problem == "";
                         clicked => {
                             unsaved.close();
                             root.unsaved-answer(0);
+                            editor.focus();
                         }
                     }
                 }

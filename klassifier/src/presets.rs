@@ -1,4 +1,4 @@
-//! Keyword presets: the label files the Classify Photos menu offers, and what Manage Presets
+//! Keyword presets: the label files the Classify Photos menu offers, and what the presets manager
 //! does to them.
 //!
 //! Built-in presets are the `.txt` files in the plugin's `label-sets/` folder, which the app
@@ -258,7 +258,7 @@ pub fn rename_preset(preset: &Preset, new_name: &str) -> io::Result<Preset> {
     Ok(Preset { name: new_name.to_string(), path, builtin: false })
 }
 
-/// What Manage Presets was asked to do, which unsaved changes may hold up.
+/// What the presets manager was asked to do, which unsaved edits may hold up.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Pending {
     Select(usize),
@@ -267,25 +267,28 @@ pub enum Pending {
     Close,
 }
 
-/// The answer to "Save your changes?".
+/// What leaving the selected preset (for `Pending`) does with its edits.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Answer {
-    Save,
-    Discard,
-    Cancel,
+pub enum Leave {
+    /// Nothing unsaved.
+    Go,
+    /// Save the edits, then go.
+    SaveFirst,
+    /// A new preset with nothing typed: drop it, then go.
+    DropDraft,
+    /// The edits can't be saved: ask to keep editing or discard them.
+    Ask,
 }
 
-/// The action to run now, or None to stay put (and ask, if there's no answer yet). Without
-/// unsaved changes (`dirty`) it goes ahead; with them, after Discard, or after Save once the
-/// save succeeded (`saved`).
-pub fn after_answer(pending: Pending, answer: Option<Answer>, dirty: bool, saved: bool) -> Option<Pending> {
-    let go = match (dirty, answer) {
-        (false, _) => true,
-        (true, Some(Answer::Discard)) => true,
-        (true, Some(Answer::Save)) => saved,
-        (true, Some(Answer::Cancel) | None) => false,
-    };
-    go.then_some(pending)
+/// What to do on leaving the selected preset: `dirty` (edits not saved yet), `problem` (the
+/// text can't be saved, `check_preset_text`), `blank_draft` (a new preset with nothing typed).
+pub fn leave_action(dirty: bool, problem: bool, blank_draft: bool) -> Leave {
+    match (dirty, problem, blank_draft) {
+        (false, ..) => Leave::Go,
+        (true, _, true) => Leave::DropDraft,
+        (true, false, false) => Leave::SaveFirst,
+        (true, true, false) => Leave::Ask,
+    }
 }
 
 /// `pending` once the list has changed from `before` to `after` (a save sorts a new preset into
@@ -298,4 +301,38 @@ pub fn retarget(pending: Pending, before: &[Preset], after: &[Preset]) -> Option
         }
         other => Some(other),
     }
+}
+
+/// The file in the user's folder listing the built-in presets hidden from the menu, one name a
+/// line. Not a `.txt`, so it isn't a preset.
+const HIDDEN_FILE: &str = ".hidden-presets";
+
+/// The built-in presets hidden from the Classify Photos menu (none if there's no file).
+pub fn read_hidden(user_dir: &Path) -> Vec<String> {
+    let text = fs::read_to_string(user_dir.join(HIDDEN_FILE)).unwrap_or_default();
+    text.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+/// Hides the built-in preset `name` from the menu, or shows it again (`hidden` false).
+pub fn set_hidden(user_dir: &Path, name: &str, hidden: bool) -> io::Result<()> {
+    let mut names = read_hidden(user_dir);
+    let listed = names.iter().any(|n| same_name(n, name));
+    match (hidden, listed) {
+        (true, true) | (false, false) => return Ok(()),
+        (true, false) => names.push(name.to_string()),
+        (false, true) => names.retain(|n| !same_name(n, name)),
+    }
+    fs::create_dir_all(user_dir)?;
+    let text: String = names.iter().map(|n| format!("{n}\n")).collect();
+    fs::write(user_dir.join(HIDDEN_FILE), text)
+}
+
+/// Whether `preset` is a built-in hidden from the menu by `hidden` (ignoring case).
+pub fn is_hidden(preset: &Preset, hidden: &[String]) -> bool {
+    preset.builtin && hidden.iter().any(|n| same_name(n, &preset.name))
+}
+
+/// The presets the Classify Photos menu offers: all but the hidden built-ins.
+pub fn menu_presets(presets: &[Preset], hidden: &[String]) -> Vec<Preset> {
+    presets.iter().filter(|p| !is_hidden(p, hidden)).cloned().collect()
 }

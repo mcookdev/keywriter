@@ -67,7 +67,7 @@
 //! ```text
 //! #klassifier-ui<TAB>options<TAB>2
 //! WINDOW<TAB>...               (optional, as for the review)
-//! PRESETSWINDOW<TAB>...        (optional: where Manage Presets was, fields as WINDOW)
+//! PRESETSWINDOW<TAB>...        (optional: where the Keyword Presets Manager was, fields as WINDOW)
 //! COUNT<TAB><photos to classify>
 //! WARN_ABOVE<TAB><n>           (optional: above n photos, warn that it takes a while)
 //! SETDIR<TAB>builtin<TAB><folder>   (the label sets that come with the plugin)
@@ -80,7 +80,7 @@
 //! The keyword presets are the `.txt` files in the two folders (`presets::list_presets`), listed
 //! again each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET
 //! (name) and LABELFILE (path) of the preset chosen, the HINTS and ONLYHINTS, plus a WINDOW line
-//! and, once Manage Presets has been open, a PRESETSWINDOW line.
+//! and, once the Keyword Presets Manager has been open, a PRESETSWINDOW line.
 //! For cancel it writes LABELSET with the remembered preset's name after any renames (a user
 //! file renamed "<name> (mine)"), empty if it's gone, for the plugin to remember instead.
 //!
@@ -175,7 +175,7 @@ fn write_window(out: &mut impl Write, window: Option<Geometry>) -> io::Result<()
     write_window_as(out, "WINDOW", window)
 }
 
-/// A window line tagged `tag` (WINDOW, or PRESETSWINDOW for Manage Presets).
+/// A window line tagged `tag` (WINDOW, or PRESETSWINDOW for the Keyword Presets Manager).
 fn write_window_as(out: &mut impl Write, tag: &str, window: Option<Geometry>) -> io::Result<()> {
     match window {
         Some(Geometry { rect: Rect { x, y, w, h }, maximized }) => {
@@ -519,7 +519,7 @@ pub struct OptionsInput {
     pub hints: String,
     pub only_hints: bool,
     pub window: Option<Geometry>,
-    /// Where Manage Presets was last closed.
+    /// Where the Keyword Presets Manager was last closed.
     pub presets_window: Option<Geometry>,
 }
 
@@ -564,7 +564,7 @@ pub fn parse_hints(text: &str) -> Vec<&str> {
 /// there is at least one keyword preset to choose.
 pub fn options_problem(hints: &str, only_hints: bool, has_sets: bool) -> Option<String> {
     if !only_hints && !has_sets {
-        return Some("No keyword presets: make one with Manage Presets (the button next to the menu).".into());
+        return Some("No keyword presets in the menu: make one, or show a built-in one, in the Keyword Presets Manager (the button next to the menu).".into());
     }
     let hints = parse_hints(hints);
     if only_hints && hints.is_empty() {

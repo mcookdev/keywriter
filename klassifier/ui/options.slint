@@ -66,7 +66,7 @@ component SetPicker inherits Rectangle {
     }
 }
 
-// Opens Manage Presets.
+// Opens the Keyword Presets Manager.
 component ManageButton inherits Rectangle {
     callback clicked();
     width: 32px;
@@ -76,7 +76,7 @@ component ManageButton inherits Rectangle {
     border-color: #4a4a4a;
     background: touch.pressed ? #444444 : touch.has-hover ? #383838 : #2d2d2d;
     accessible-role: button;
-    accessible-label: "Manage keyword presets";
+    accessible-label: "Open the Keyword Presets Manager";
     accessible-action-default => {
         root.clicked();
     }
@@ -115,7 +115,7 @@ export component OptionsWindow inherits Window {
     // The preset menu is opening: list the presets again (files may have been added).
     callback refresh-sets();
     callback manage();
-    // Manage Presets is open: this window takes no input.
+    // The Keyword Presets Manager is open: this window takes no input.
     in property <bool> blocked;
     changed blocked => {
         // The Hints caret would keep blinking under the scrim.
@@ -274,7 +274,7 @@ export component OptionsWindow inherits Window {
         }
     }
 
-    // Over everything while Manage Presets is open.
+    // Over everything while the Keyword Presets Manager is open.
     if root.blocked: Rectangle {
         background: #00000055;
         TouchArea { }

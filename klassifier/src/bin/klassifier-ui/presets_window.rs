@@ -1,19 +1,24 @@
-//! Manage Presets: lists the keyword presets (`presets::list_presets`), shows the selected
-//! one's text, and creates, duplicates, edits, renames and deletes the user's presets.
-//! Unsaved changes are asked about before anything leaves them (`presets::after_answer`).
-//! Opened from the Classify Photos dialog, which takes no input while it's open.
+//! The Keyword Presets Manager: lists the keyword presets (`presets::list_presets`), shows the
+//! selected one's text, and creates, duplicates, edits, renames and deletes the user's presets.
+//! Edits are saved once typing pauses, and before anything leaves them; edits that can't be
+//! saved are asked about (`presets::leave_action`). Built-ins can be hidden from the Classify
+//! Photos menu. Opened from the Classify Photos dialog, which takes no input while it's open.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use anyhow::Result;
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::presets::{self, Answer, Pending, Preset};
+use crate::presets::{self, Leave, Pending, Preset};
 use crate::ui_model::Geometry;
 use crate::win::{self, Fit};
 use crate::{PresetRow, PresetsWindow};
+
+/// How long after the last keystroke the text is saved.
+const AUTOSAVE_AFTER: Duration = Duration::from_millis(750);
 
 /// The editor's font: one each platform has.
 pub const MONO_FONT: &str = if cfg!(target_os = "macos") { "Menlo" } else { "Consolas" };
@@ -27,7 +32,7 @@ pub struct ManageInput {
     pub window: Option<Geometry>,
 }
 
-/// What Manage Presets ends with.
+/// What the Keyword Presets Manager ends with.
 pub struct ManageClosed {
     /// The preset selected when it closed.
     pub selected: Option<String>,
@@ -46,8 +51,10 @@ struct State {
     draft: bool,
     /// The selected preset's file couldn't be read, so it mustn't be saved over.
     locked: bool,
-    /// Waiting for the answer to "Save your changes?".
+    /// Waiting for the answer to "can't be saved: keep editing or discard?".
     pending: Option<Pending>,
+    /// Built-ins hidden from the Classify Photos menu.
+    hidden: Vec<String>,
     renamed: Vec<(String, String)>,
     rows: Rc<VecModel<PresetRow>>,
     on_close: Option<Box<dyn FnOnce(ManageClosed)>>,
@@ -56,7 +63,11 @@ struct State {
 type Shared = Rc<RefCell<State>>;
 
 fn set_rows(state: &State) {
-    let rows = state.presets.iter().map(|p| PresetRow { name: p.name.as_str().into(), builtin: p.builtin });
+    let rows = state.presets.iter().map(|p| PresetRow {
+        name: p.name.as_str().into(),
+        builtin: p.builtin,
+        hidden: presets::is_hidden(p, &state.hidden),
+    });
     state.rows.set_vec(rows.collect::<Vec<_>>());
 }
 
@@ -86,6 +97,7 @@ fn show(ui: &PresetsWindow, state: &mut State, index: usize) {
 /// row index. `reload`: show the selected preset's saved text; else keep the editor as it is.
 fn relist(ui: &PresetsWindow, state: &mut State, select: Option<&str>, reload: bool) {
     let listing = presets::list_presets(&state.builtin_dir, &state.user_dir);
+    state.hidden = presets::read_hidden(&state.user_dir);
     state.renamed.extend(listing.renamed.iter().cloned());
     let select = presets::current_name(select, &listing.renamed, &listing.presets);
     state.presets = listing.presets;
@@ -173,7 +185,12 @@ fn run(ui: &PresetsWindow, shared: &Shared, pending: Pending) {
         Pending::Duplicate => {
             let Some(source) = state.presets.get(state.selected).cloned() else { return };
             match presets::duplicate_preset(&source, &state.user_dir, &state.presets) {
-                Ok(copy) => relist(ui, &mut state, Some(&copy.name), true),
+                Ok(copy) => {
+                    relist(ui, &mut state, Some(&copy.name), true);
+                    drop(state);
+                    // Name the copy at once, as for a new preset.
+                    ui.invoke_start_rename();
+                }
                 Err(e) => ui.set_error(format!("Can't duplicate {}: {e}", source.name).into()),
             }
         }
@@ -181,14 +198,43 @@ fn run(ui: &PresetsWindow, shared: &Shared, pending: Pending) {
     }
 }
 
-/// Does `pending` at once, or first asks about unsaved changes.
+/// Runs `pending` after the list changed from `before` (a save or a dropped draft reorders
+/// it), pointed at the same preset.
+fn run_after(ui: &PresetsWindow, shared: &Shared, pending: Pending, before: &[Preset]) {
+    let pending = presets::retarget(pending, before, &shared.borrow().presets);
+    if let Some(pending) = pending {
+        run(ui, shared, pending);
+    }
+}
+
+/// Asks to keep editing or discard, for `pending`, saying why the edits can't be saved.
+fn ask(ui: &PresetsWindow, shared: &Shared, pending: Pending, reason: &str) {
+    shared.borrow_mut().pending = Some(pending);
+    ui.set_unsaved_reason(reason.into());
+    ui.invoke_ask_unsaved();
+}
+
+/// Does `pending` once the edits are saved (or dropped, for an empty new preset); asks first
+/// when they can't be saved.
 fn request(ui: &PresetsWindow, shared: &Shared, pending: Pending) {
-    match presets::after_answer(pending, None, ui.get_dirty(), false) {
-        Some(pending) => run(ui, shared, pending),
-        None => {
-            shared.borrow_mut().pending = Some(pending);
-            ui.invoke_ask_unsaved();
+    // A name still being typed is kept.
+    ui.invoke_finish_rename();
+    let blank_draft = shared.borrow().draft && ui.get_edit_text().trim().is_empty();
+    let before = shared.borrow().presets.clone();
+    match presets::leave_action(ui.get_dirty(), !ui.get_problem().is_empty(), blank_draft) {
+        Leave::Go => run(ui, shared, pending),
+        Leave::SaveFirst => {
+            if save(ui, &mut shared.borrow_mut()) {
+                run_after(ui, shared, pending, &before);
+            } else {
+                ask(ui, shared, pending, &ui.get_error());
+            }
         }
+        Leave::DropDraft => {
+            drop_draft(ui, &mut shared.borrow_mut());
+            run_after(ui, shared, pending, &before);
+        }
+        Leave::Ask => ask(ui, shared, pending, &ui.get_problem()),
     }
 }
 
@@ -206,6 +252,7 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
         draft: false,
         locked: false,
         pending: None,
+        hidden: Vec::new(),
         renamed: Vec::new(),
         rows,
         on_close: Some(Box::new(on_close)),
@@ -257,18 +304,29 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
             Err(e) => ui.set_error(format!("Can't delete {}: {e}", preset.name).into()),
         }
     });
-    let (weak, s) = (ui.as_weak(), shared.clone());
-    ui.on_save(move || {
-        if let Some(ui) = weak.upgrade() {
-            // A new name still being typed is part of what's saved.
-            ui.invoke_finish_rename();
-            save(&ui, &mut s.borrow_mut());
-        }
+    // Saves once typing pauses, if the text can be saved.
+    let (weak, s, timer) = (ui.as_weak(), shared.clone(), Rc::new(slint::Timer::default()));
+    ui.on_edited(move || {
+        let (weak, s) = (weak.clone(), s.clone());
+        timer.start(slint::TimerMode::SingleShot, AUTOSAVE_AFTER, move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_dirty() && ui.get_problem().is_empty() {
+                save(&ui, &mut s.borrow_mut());
+            }
+        });
     });
-    let weak = ui.as_weak();
-    ui.on_revert(move || {
-        if let Some(ui) = weak.upgrade() {
-            ui.set_edit_text(ui.get_original_text());
+    let (weak, s) = (ui.as_weak(), shared.clone());
+    ui.on_show_in_menu(move |shown| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut state = s.borrow_mut();
+        let Some(preset) = state.presets.get(state.selected).cloned() else { return };
+        match presets::set_hidden(&state.user_dir, &preset.name, !shown) {
+            Ok(()) => {
+                ui.set_error(SharedString::default());
+                state.hidden = presets::read_hidden(&state.user_dir);
+                set_rows(&state);
+            }
+            Err(e) => ui.set_error(format!("Can't change whether {} is in the menu: {e}", preset.name).into()),
         }
     });
     let (weak, s) = (ui.as_weak(), shared.clone());
@@ -296,27 +354,18 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
     let (weak, s) = (ui.as_weak(), shared.clone());
     ui.on_unsaved_answer(move |answer| {
         let Some(ui) = weak.upgrade() else { return };
-        let answer = match answer {
-            0 => Answer::Save,
-            1 => Answer::Discard,
-            _ => Answer::Cancel,
-        };
         let Some(pending) = s.borrow_mut().pending.take() else { return };
-        if answer == Answer::Save {
-            ui.invoke_finish_rename();
+        // 0: keep editing, and stay.
+        if answer != 1 {
+            return;
         }
         let before = s.borrow().presets.clone();
-        let saved = answer == Answer::Save && save(&ui, &mut s.borrow_mut());
-        if answer == Answer::Discard {
-            let mut state = s.borrow_mut();
-            drop_draft(&ui, &mut state);
+        if s.borrow().draft {
+            drop_draft(&ui, &mut s.borrow_mut());
+        } else {
             ui.set_edit_text(ui.get_original_text());
         }
-        // Saving or dropping a new preset reorders the list: select the preset that was clicked.
-        let pending = presets::retarget(pending, &before, &s.borrow().presets);
-        if let Some(pending) = pending.and_then(|p| presets::after_answer(p, Some(answer), true, saved)) {
-            run(&ui, &s, pending);
-        }
+        run_after(&ui, &s, pending, &before);
     });
     let (weak, s) = (ui.as_weak(), shared.clone());
     ui.on_done(move || {
@@ -326,13 +375,11 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
     });
     let (weak, s) = (ui.as_weak(), shared);
     ui.window().on_close_requested(move || {
-        let Some(ui) = weak.upgrade() else { return CloseRequestResponse::HideWindow };
-        if ui.get_dirty() {
+        // Closes it once the edits are saved; close() hides it.
+        if let Some(ui) = weak.upgrade() {
             request(&ui, &s, Pending::Close);
-            return CloseRequestResponse::KeepWindowShown;
         }
-        close(&ui, &s);
-        CloseRequestResponse::HideWindow
+        CloseRequestResponse::KeepWindowShown
     });
     Ok(ui)
 }

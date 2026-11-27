@@ -41,8 +41,8 @@ Usage: klassifier-ui --options --in <file> [--manage] [--screenshot <png>]
        klassifier-ui --demo <folder> [--count <n>] [--select <n>] [--screenshot <png>]
 
   --options --in <file> Ask for the Classify Photos options set out in <file>
-  --manage              With --options: open Manage Presets at once (with --screenshot,
-                        render Manage Presets instead of the options dialog)
+  --manage              With --options: open the Keyword Presets Manager at once (with
+                        --screenshot, render it instead of the options dialog)
   --review --in <file>  Review the photos in <file> (written by the plugin)
   --report --in <file>  Show the report in <file> (written by the plugin)
   --demo <folder>       Review the JPEGs in <folder> with made-up labels (for development);
@@ -66,7 +66,7 @@ struct Args {
     /// The photo selected first, from 0.
     select: usize,
     screenshot: Option<PathBuf>,
-    /// Open Manage Presets at once (with --options).
+    /// Open the Keyword Presets Manager at once (with --options).
     manage: bool,
 }
 
@@ -564,7 +564,7 @@ fn demo_input(dir: &Path, count: usize) -> Result<ReviewInput> {
 }
 
 /// Asks for the options until the user classifies or cancels (or saves a picture of the
-/// dialog to `screenshot`, or of Manage Presets with `manage`). `manage`: open Manage Presets
+/// dialog to `screenshot`, or of the presets manager with `manage`). `manage`: open the manager
 /// at once.
 fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool) -> Result<()> {
     type Closed = (Outcome, Option<OptionsChoice>, Option<Geometry>);
@@ -573,7 +573,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
     let sets: Rc<RefCell<Vec<presets::Preset>>> = Rc::default();
     // User presets renamed so far (old name, new name), to follow the remembered one.
     let renamed: Rc<RefCell<Vec<(String, String)>>> = Rc::default();
-    // Where Manage Presets was last closed, and the open one (kept alive while shown).
+    // Where the presets manager was last closed, and the open one (kept alive while shown).
     let presets_geometry: Rc<StdCell<Option<Geometry>>> = Rc::new(StdCell::new(input.presets_window));
     let manager: Rc<RefCell<Option<PresetsWindow>>> = Rc::default();
     if let (Some(png), true) = (screenshot_png, manage) {
@@ -598,7 +598,8 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
                 let listing = presets::list_presets(&builtin, &user);
                 renamed.borrow_mut().extend(listing.renamed.iter().cloned());
                 let current = presets::current_name(current.as_deref(), &listing.renamed, &listing.presets);
-                let listed = listing.presets;
+                // Built-ins hidden in the Keyword Presets Manager aren't offered.
+                let listed = presets::menu_presets(&listing.presets, &presets::read_hidden(&user));
                 let index = current.and_then(|name| listed.iter().position(|s| s.name == name)).unwrap_or(0);
                 model.set_vec(listed.iter().map(|s| SharedString::from(s.name.as_str())).collect::<Vec<_>>());
                 ui.set_set_index(index as i32);
@@ -629,7 +630,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
             let on_close = move |closed: presets_window::ManageClosed| {
                 r.borrow_mut().extend(closed.renamed);
                 g.set(closed.window.or(g.get()));
-                // The menu follows the preset last selected in Manage Presets.
+                // The menu follows the preset last selected in the manager (if it's shown).
                 f(closed.selected);
                 if let Some(ui) = weak.upgrade() {
                     ui.set_blocked(false);
@@ -640,7 +641,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
                     ui.set_blocked(true);
                     *m.borrow_mut() = Some(window);
                 }
-                Err(e) => eprintln!("cannot open Manage Presets: {e:#}"),
+                Err(e) => eprintln!("cannot open the Keyword Presets Manager: {e:#}"),
             }
         });
         ui.set_hints(input.hints.as_str().into());
@@ -675,7 +676,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
         let (weak, c) = (ui.as_weak(), closed.clone());
         ui.window().on_close_requested(move || {
             if let Some(ui) = weak.upgrade() {
-                // Manage Presets is open over it: close that first.
+                // The Keyword Presets Manager is open over it: close that first.
                 if ui.get_blocked() {
                     return CloseRequestResponse::KeepWindowShown;
                 }

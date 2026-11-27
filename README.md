@@ -273,28 +273,32 @@ nothing closer. The fix is to add a label that describes it.
   `QR Code`). Case and punctuation don't matter to the model, which
   lowercases every label and drops punctuation (`Close-Up` and `closeup` are
   the same label to it), so changing them never changes the scores.
-- **Manage Presets**, the list button next to the **Keyword preset** menu,
-  is where presets are made and changed. Classify Photos waits while it's
-  open, and its menu then selects the preset you were on.
+- **The Keyword Presets Manager**, the list button next to the **Keyword
+  preset** menu, is where presets are made and changed. Classify Photos waits
+  while it's open, and its menu then selects the preset you were on.
   - The list shows the built-in presets first, each with a lock, then
     yours. Built-ins are read-only and can't be deleted: to change one,
     duplicate it (**⧉**) and edit the copy. They keep getting the plugin's
-    updates.
-  - **+** makes a new preset, **⧉** copies the selected one ("General
-    copy"), and **−** deletes one of yours (it asks first).
-  - Click your preset's name to rename it. Names are unique, ignoring case,
-    and must work as file names on Windows and macOS; the window says why
-    one can't be used.
+    updates. Untick **Show in menu** on a built-in to leave it out of the
+    Classify Photos menu; it stays in the manager, dimmed.
+  - **+** makes a new preset and **⧉** copies the selected one ("General
+    copy"); either way the name is ready to type. **−** deletes one of yours
+    (it asks first).
+  - Click your preset's name to rename it (Enter, or click away, to keep
+    the new name; Esc to cancel). Names are unique, ignoring case, and must
+    work as file names on Windows and macOS; the window says why one can't
+    be used.
   - Edit your preset's text on the right, in the same format as the files.
-    A mistake, like an empty keyword after `=>`, shows under the text with
-    its line number, and **Save** stays disabled until it's fixed.
-    **Revert** goes back to the saved text; Ctrl+S (Cmd+S on macOS) saves.
-  - Leaving unsaved changes (another preset, **+**, **⧉**, **Done**, Esc or
-    closing the window) asks to Save, Discard or Cancel.
+    It's saved as you type. A mistake, like an empty keyword after `=>`,
+    shows under the text with its line number, and the text isn't saved
+    until it's fixed. Leaving it then (another preset, **+**, **⧉**,
+    **Done**, Esc or closing the window) asks to keep editing or discard the
+    changes. A new preset left empty is simply dropped.
 - **Your own presets** are plain `.txt` files in the `Klassifier Label Sets`
   folder in Lightroom's app data folder
   (`~/Library/Application Support/Adobe/Lightroom/` on macOS,
   `%APPDATA%\Adobe\Lightroom\` on Windows), so they're easy to back up.
+  The built-ins hidden from the menu are listed in `.hidden-presets` there.
   Plugin updates leave this folder alone. A file of yours named like a
   built-in preset (once the way to change one) is renamed to
   `<name> (mine).txt`, so both are listed, and if it was your remembered

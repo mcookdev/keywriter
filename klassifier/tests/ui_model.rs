@@ -386,7 +386,7 @@ fn options_problems_match_lua() {
     assert_eq!(options_problem("dog", true, false), None, "only hints: no set needed");
     assert_eq!(
         options_problem("dog", false, false).as_deref(),
-        Some("No keyword presets: make one with Manage Presets (the button next to the menu).")
+        Some("No keyword presets in the menu: make one, or show a built-in one, in the Keyword Presets Manager (the button next to the menu).")
     );
     assert_eq!(
         options_problem(" , ", true, true).as_deref(),
