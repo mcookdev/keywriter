@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use klassifier::ui_model::{
-    append_line, apply_answer, center_window, escape, grid_rows, lightroom_gone, list_label_sets, move_selection,
-    options_problem, parse_answer, parse_hints, parse_options, parse_report, parse_review, place_window,
-    restore_window, totals, totals_line, unescape, write_options_result, write_result, Geometry, Item, Label,
-    LineReader, Move, OptionsChoice, Outcome, Rect, Save, SaveFiles,
+    append_line, apply_answer, center_window, escape, grid_rows, lightroom_gone, move_selection, options_problem,
+    parse_answer, parse_hints, parse_options, parse_report, parse_review, place_window, restore_window, totals,
+    totals_line, unescape, write_options_result, write_result, Geometry, Item, Label, LineReader, Move, OptionsChoice,
+    Outcome, Rect, Save, SaveFiles,
 };
 
 fn label(name: &str, suggested: bool) -> Label {
@@ -370,37 +370,6 @@ fn options_need_set_folders_and_a_count() {
     assert!(parse_options(&format!("{header}COUNT\tmany\n{dirs}")).is_err(), "bad count");
     let input = parse_options(&format!("{header}COUNT\t3\n{dirs}LABELSET\t\n")).unwrap();
     assert_eq!((input.label_set, input.hints.as_str(), input.only_hints, input.warn_above), (None, "", false, 0));
-}
-
-fn write_files(dir: &Path, names: &[&str]) {
-    fs::create_dir_all(dir).unwrap();
-    for name in names {
-        fs::write(dir.join(name), "label\n").unwrap();
-    }
-}
-
-#[test]
-fn lists_label_sets_from_both_folders() {
-    let root = tempfile::tempdir().unwrap();
-    let (builtin, user) = (root.path().join("label-sets"), root.path().join("user"));
-    write_files(&builtin, &["Nature.txt", "General.txt", "city.TXT", "notes.md", "Fashion.txt"]);
-    fs::create_dir(builtin.join("folder.txt")).unwrap();
-    // Only the built-in folder: General first, then by name ignoring case; not .md or folders.
-    let names = |sets: &[klassifier::ui_model::LabelSetEntry]| sets.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
-    let sets = list_label_sets(&builtin, &user);
-    assert_eq!(names(&sets), ["General", "city", "Fashion", "Nature"]);
-    assert!(sets.iter().all(|s| !s.user));
-    assert_eq!(sets[0].path, builtin.join("General.txt"));
-
-    // A user set of the same name (ignoring case) replaces the built-in one.
-    write_files(&user, &["general.txt", "Birds.txt"]);
-    let sets = list_label_sets(&builtin, &user);
-    assert_eq!(names(&sets), ["general", "Birds", "city", "Fashion", "Nature"]);
-    assert_eq!((sets[0].path.clone(), sets[0].user), (user.join("general.txt"), true));
-    assert!(sets[1].user && !sets[2].user);
-
-    // Missing folders have no sets.
-    assert!(list_label_sets(&root.path().join("none"), &root.path().join("gone")).is_empty());
 }
 
 #[test]

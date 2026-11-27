@@ -8,6 +8,8 @@ mod grid;
 mod thumbs;
 // Compiled in directly rather than through the `klassifier` lib: linking the lib pulls the
 // classifier's dependencies (rawler, ONNX Runtime, tokenizers) into this exe on MinGW.
+#[path = "../../presets.rs"]
+mod presets;
 #[path = "../../ui_model.rs"]
 mod ui_model;
 mod win;
@@ -26,8 +28,8 @@ use anyhow::{bail, Context, Result};
 use slint::platform::Key;
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use ui_model::{
-    move_selection, Geometry, Item, Label, LabelSetEntry, LineReader, Move, OptionsChoice, OptionsInput, Outcome,
-    ReportInput, ReviewInput, Save, SaveFiles,
+    move_selection, Geometry, Item, Label, LineReader, Move, OptionsChoice, OptionsInput, Outcome, ReportInput,
+    ReviewInput, Save, SaveFiles,
 };
 use win::Fit;
 
@@ -558,7 +560,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
     type Closed = (Outcome, Option<OptionsChoice>, Option<Geometry>);
     let closed: Rc<RefCell<Closed>> = Rc::new(RefCell::new((Outcome::Cancel, None, None)));
     // The sets in the menu, listed again each time it opens (the user may have added some).
-    let sets: Rc<RefCell<Vec<LabelSetEntry>>> = Rc::default();
+    let sets: Rc<RefCell<Vec<presets::Preset>>> = Rc::default();
     let make = || -> Result<OptionsWindow> {
         let ui = OptionsWindow::new()?;
         let model = Rc::new(VecModel::<SharedString>::default());
@@ -569,7 +571,7 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
             let (builtin, user) = (input.builtin_dir.clone(), input.user_dir.clone());
             move |current: Option<String>| {
                 let Some(ui) = weak.upgrade() else { return };
-                let listed = ui_model::list_label_sets(&builtin, &user);
+                let listed = presets::list_presets(&builtin, &user).presets;
                 let index = current.and_then(|name| listed.iter().position(|s| s.name == name)).unwrap_or(0);
                 model.set_vec(listed.iter().map(|s| SharedString::from(s.name.as_str())).collect::<Vec<_>>());
                 ui.set_set_index(index as i32);

@@ -76,8 +76,8 @@
 //! ONLYHINTS<TAB><0|1>
 //! ```
 //!
-//! The label sets are the `.txt` files in the two folders (`list_label_sets`), listed again
-//! each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET (name)
+//! The keyword presets are the `.txt` files in the two folders (`presets::list_presets`), listed
+//! again each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET (name)
 //! and LABELFILE (path) of the set chosen, the HINTS and ONLYHINTS, plus a WINDOW line.
 //!
 //! Lines starting with `#` are informational. Readers ignore unknown lines and extra fields.
@@ -540,51 +540,6 @@ pub fn parse_options(text: &str) -> Result<OptionsInput> {
     input.builtin_dir = builtin.context("no SETDIR builtin line")?;
     input.user_dir = user.context("no SETDIR user line")?;
     Ok(input)
-}
-
-/// The set listed first, and chosen when the remembered one is gone.
-pub const DEFAULT_LABEL_SET: &str = "General";
-
-/// A label set in the menu: a `.txt` file in the built-in or the user's folder.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LabelSetEntry {
-    /// The file name without `.txt`.
-    pub name: String,
-    pub path: PathBuf,
-    /// From the user's folder.
-    pub user: bool,
-}
-
-/// The label sets in `builtin` and `user`, in menu order: General first, then by name, ignoring
-/// case. A user set replaces a built-in one of the same name (ignoring case), so copying a
-/// built-in set into the user's folder is how to change it. A missing folder has no sets.
-pub fn list_label_sets(builtin: &Path, user: &Path) -> Vec<LabelSetEntry> {
-    let mut sets: Vec<LabelSetEntry> = Vec::new();
-    for (dir, is_user) in [(builtin, false), (user, true)] {
-        let Ok(entries) = fs::read_dir(dir) else { continue };
-        let mut found: Vec<LabelSetEntry> = entries
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| !t.is_dir()))
-            .filter_map(|e| {
-                let path = e.path();
-                let is_txt = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("txt"));
-                let name = path.file_stem()?.to_str()?.to_string();
-                (is_txt && !name.is_empty()).then_some(LabelSetEntry { name, path, user: is_user })
-            })
-            .collect();
-        // read_dir's order varies; sorted, a name clash within a folder always resolves the same way.
-        found.sort_by(|a, b| a.path.cmp(&b.path));
-        for set in found {
-            match sets.iter_mut().find(|s| s.name.to_lowercase() == set.name.to_lowercase()) {
-                Some(same) if is_user && !same.user => *same = set,
-                Some(_) => {}
-                None => sets.push(set),
-            }
-        }
-    }
-    let key = |s: &LabelSetEntry| (!s.name.eq_ignore_ascii_case(DEFAULT_LABEL_SET), s.name.to_lowercase());
-    sets.sort_by_key(key);
-    sets
 }
 
 /// "makeup, hair styling,,backstage" -> ["makeup", "hair styling", "backstage"], as

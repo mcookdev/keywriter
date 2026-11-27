@@ -1,0 +1,94 @@
+//! Keyword presets: the label files the Classify Photos menu offers, and what Manage Presets
+//! does to them.
+//!
+//! Built-in presets are the `.txt` files in the plugin's `label-sets/` folder, which the app
+//! never writes. The user's presets are the `.txt` files in their own folder. The file name
+//! without `.txt` is the preset's name, unique across both ignoring case.
+//!
+//! Only `std`: `klassifier-ui` compiles this file in directly, as it does `ui_model.rs`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The preset listed first, and chosen when the remembered one is gone.
+pub const DEFAULT_PRESET: &str = "General";
+
+/// A preset: a `.txt` file in the built-in or the user's folder.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preset {
+    /// The file name without `.txt`.
+    pub name: String,
+    pub path: PathBuf,
+    /// From the plugin's folder: read-only.
+    pub builtin: bool,
+}
+
+/// The presets, and the user files renamed while listing them (old name, new name).
+#[derive(Debug, Default, PartialEq)]
+pub struct Listing {
+    pub presets: Vec<Preset>,
+    pub renamed: Vec<(String, String)>,
+}
+
+/// The `.txt` files directly in `dir`, sorted by path (`read_dir`'s order varies). A missing
+/// folder has none.
+fn txt_files(dir: &Path, builtin: bool) -> Vec<Preset> {
+    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let mut found: Vec<Preset> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| !t.is_dir()))
+        .filter_map(|e| {
+            let path = e.path();
+            let is_txt = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("txt"));
+            let name = path.file_stem()?.to_str()?.to_string();
+            (is_txt && !name.is_empty()).then_some(Preset { name, path, builtin })
+        })
+        .collect();
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// The presets in `builtin_dir` and `user_dir`, built-ins first (General first, then by name
+/// ignoring case), then the user's by name. A user file named like a built-in (once the way to
+/// change one) is renamed on disk to "<name> (mine)", or "(mine 2)" and so on, so both are
+/// listed. One that can't be renamed is left out, with a message on stderr.
+pub fn list_presets(builtin_dir: &Path, user_dir: &Path) -> Listing {
+    let mut presets: Vec<Preset> = Vec::new();
+    for preset in txt_files(builtin_dir, true) {
+        if !presets.iter().any(|p| same_name(&p.name, &preset.name)) {
+            presets.push(preset);
+        }
+    }
+    let user = txt_files(user_dir, false);
+    let mut renamed = Vec::new();
+    // Names taken by any file, so a "(mine)" name never lands on one.
+    let mut taken: Vec<String> = presets.iter().chain(&user).map(|p| p.name.to_lowercase()).collect();
+    for mut preset in user {
+        if presets.iter().any(|p| p.builtin && same_name(&p.name, &preset.name)) {
+            let mine = |n: usize| match n {
+                1 => format!("{} (mine)", preset.name),
+                n => format!("{} (mine {n})", preset.name),
+            };
+            let new_name = (1..).map(mine).find(|name| !taken.contains(&name.to_lowercase())).expect("a free name");
+            let new_path = user_dir.join(format!("{new_name}.txt"));
+            if let Err(e) = fs::rename(&preset.path, &new_path) {
+                eprintln!("cannot rename {} to {}: {e}", preset.path.display(), new_path.display());
+                continue;
+            }
+            taken.push(new_name.to_lowercase());
+            renamed.push((preset.name, new_name.clone()));
+            preset = Preset { name: new_name, path: new_path, builtin: false };
+        } else if presets.iter().any(|p| same_name(&p.name, &preset.name)) {
+            // Two user files differing only in case (a case-sensitive file system): keep one.
+            continue;
+        }
+        presets.push(preset);
+    }
+    let key = |p: &Preset| (!p.builtin, !p.name.eq_ignore_ascii_case(DEFAULT_PRESET), p.name.to_lowercase());
+    presets.sort_by_key(key);
+    Listing { presets, renamed }
+}
