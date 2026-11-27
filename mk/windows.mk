@@ -1,7 +1,7 @@
 # Windows: cross-compiled in WSL with MinGW, running on DirectML. Included by the Makefile.
 TARGET       := x86_64-pc-windows-gnu
 LINUX        := x86_64-unknown-linux-gnu
-DIST_FILES    = $(RELEASE)/klassifier.exe $(RELEASE)/klassifier-ui.exe
+DIST_FILES    = $(RELEASE)/keywriter.exe $(RELEASE)/keywriter-ui.exe
 LUAC         ?= luac5.1
 
 # Deployed on the Windows drive, which Lightroom reads at full speed whether WSL is running or
@@ -50,6 +50,6 @@ reveal:
 # the app (it can't run the .exe).
 ui-demo: build
 	mkdir -p $(DEMO_DIR)
-	cd klassifier && cargo run --release --quiet --target $(LINUX) --no-default-features --bin klassifier -- \
+	cd keywriter && cargo run --release --quiet --target $(LINUX) --no-default-features --bin keywriter -- \
 		--no-classify --thumbs $(abspath $(DEMO_DIR)) $(abspath $(DEMO_PHOTOS))/* > /dev/null
-	$(RELEASE)/klassifier-ui.exe --demo "$$(wslpath -w $(DEMO_DIR))" --count $(DEMO_COUNT) $(DEMO_ARGS)
+	$(RELEASE)/keywriter-ui.exe --demo "$$(wslpath -w $(DEMO_DIR))" --count $(DEMO_COUNT) $(DEMO_ARGS)

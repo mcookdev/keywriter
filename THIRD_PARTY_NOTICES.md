@@ -1,6 +1,6 @@
 # Third-party notices
 
-Klassifier's own code is under the MIT license (see `LICENSE`). A built and
+Keywriter's own code is under the MIT license (see `LICENSE`). A built and
 deployed copy also contains or uses the components below, each under its own
 license. Full license texts are in the `licenses/` folder.
 
@@ -13,18 +13,18 @@ license. Full license texts are in the `licenses/` folder.
 - License: Apache License 2.0 (`licenses/Apache-2.0.txt`)
 - Changes: Google's original weights were converted to ONNX by Xenova
   (`Xenova/siglip-base-patch16-224`, revision
-  `4649052661e53c7000355844105f8a1792088239`). Klassifier uses those ONNX files
+  `4649052661e53c7000355844105f8a1792088239`). Keywriter uses those ONNX files
   unmodified. This project is not affiliated with or endorsed by Google.
 
 ## rawler
 
-- Compiled into `klassifier` (`klassifier.exe` on Windows; reads RAW files)
+- Compiled into `keywriter` (`keywriter.exe` on Windows; reads RAW files)
 - Source: <https://github.com/dnglab/dnglab>, version 0.8.0, by Daniel
   Vogelbacher, Pedro Côrte-Real and contributors
 - License: GNU Lesser General Public License 2.1 (`licenses/LGPL-2.1.txt`)
-- Klassifier links rawler statically. To use a modified rawler, change the
-  `rawler` dependency in `klassifier/Cargo.toml` to point at it and rebuild
-  with `make build`. Klassifier's full source is in this repository.
+- Keywriter links rawler statically. To use a modified rawler, change the
+  `rawler` dependency in `keywriter/Cargo.toml` to point at it and rebuild
+  with `make build`. Keywriter's full source is in this repository.
 
 ## ONNX Runtime
 
@@ -49,17 +49,17 @@ license. Full license texts are in the `licenses/` folder.
 
 ## Slint
 
-- Compiled into `klassifier-ui` (`klassifier-ui.exe` on Windows,
-  `Klassifier.app` on macOS; the plugin's windows)
+- Compiled into `keywriter-ui` (`keywriter-ui.exe` on Windows,
+  `Keywriter.app` on macOS; the plugin's windows)
 - Source: <https://github.com/slint-ui/slint>, version 1.18.1, by SixtyFPS GmbH
 - License: Slint Royalty-free Desktop, Mobile, and Web Applications License
   2.0 (`licenses/Slint-Royalty-free-2.0.md`). Slint is also available under
-  GPL-3.0; Klassifier uses the royalty-free license. As it requires, the
+  GPL-3.0; Keywriter uses the royalty-free license. As it requires, the
   review window's About (ⓘ) button shows Slint's `AboutSlint` attribution.
 
 ## Rust crates
 
-`klassifier` and `klassifier-ui` also include Rust crates from crates.io. Almost all of them
+`keywriter` and `keywriter-ui` also include Rust crates from crates.io. Almost all of them
 are under MIT and/or Apache-2.0, and some use other permissive licenses (BSD,
-Zlib, ISC, Unicode-3.0). Run `cargo tree` in `klassifier/` to list them; each
+Zlib, ISC, Unicode-3.0). Run `cargo tree` in `keywriter/` to list them; each
 crate's license is in its `Cargo.toml` on crates.io.

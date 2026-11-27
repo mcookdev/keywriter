@@ -20,7 +20,7 @@ lua_version() {
 }
 
 here=$(lua_version "$1")
-cargo=$(sed -n 's/^version *= *"\(.*\)"/\1/p' klassifier/Cargo.toml | head -n 1)
+cargo=$(sed -n 's/^version *= *"\(.*\)"/\1/p' keywriter/Cargo.toml | head -n 1)
 semver=${here% *}
 build=${here#* }
 
@@ -29,7 +29,7 @@ if [ -z "$here" ]; then
 	exit 1
 fi
 if [ "$semver" != "$cargo" ]; then
-	echo "error: Info.lua is $semver but klassifier/Cargo.toml is $cargo; keep them in sync" >&2
+	echo "error: Info.lua is $semver but keywriter/Cargo.toml is $cargo; keep them in sync" >&2
 	exit 1
 fi
 

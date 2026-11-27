@@ -5,4 +5,4 @@ set -eu
 
 cd "$(dirname "$0")/.."
 sed -n 's/.*VERSION *= *{ *major *= *\([0-9]*\), *minor *= *\([0-9]*\), *revision *= *\([0-9]*\), *build *= *\([0-9]*\) *}.*/\1.\2.\3-build\4/p' \
-	Klassifier.lrplugin/Info.lua
+	Keywriter.lrplugin/Info.lua

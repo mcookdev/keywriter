@@ -70,25 +70,25 @@ jobs:
         with:
           run-id: ${{ inputs.run-id }}
           github-token: ${{ github.token }}
-          pattern: Klassifier-*.zip
+          pattern: Keywriter-*.zip
           merge-multiple: true
           skip-decompress: true
           path: zips
-      # The version from the zips' names (tools/version-name.sh): Klassifier-3.2.2-build66-macos.zip.
+      # The version from the zips' names (tools/version-name.sh): Keywriter-3.2.2-build66-macos.zip.
       - name: Check the zips
         id: zips
         run: |
           ls -l zips
-          set -- zips/Klassifier-*-macos.zip
+          set -- zips/Keywriter-*-macos.zip
           if [ $# -ne 1 ] || [ ! -f "$1" ]; then
             echo "::error::run $RUN_ID has no macOS zip (expired after 30 days?)"
             exit 1
           fi
-          name=${1#zips/Klassifier-}
+          name=${1#zips/Keywriter-}
           name=${name%-macos.zip}
           version=${name%-build*}
           build=${name##*-build}
-          if [ ! -f "zips/Klassifier-$name-windows.zip" ]; then
+          if [ ! -f "zips/Keywriter-$name-windows.zip" ]; then
             echo "::error::run $RUN_ID has no Windows zip for $name"
             exit 1
           fi
@@ -120,4 +120,4 @@ jobs:
           draft=
           if [ "$DRAFT" = true ]; then draft=--draft; fi
           gh release create "$tag" zips/*.zip $draft --target "$SHA" \
-            --title "Klassifier $VERSION (build $BUILD)" --notes-file notes.md --generate-notes
+            --title "Keywriter $VERSION (build $BUILD)" --notes-file notes.md --generate-notes

@@ -1,15 +1,15 @@
-# Klassifier
+# Keywriter
 
 A Lightroom Classic plug-in for Windows and macOS (Apple Silicon) that adds a
 "Classify Photos" command under **File > Plug-in Extras** and **Library >
-Plug-in Extras**. It runs a small console app (`klassifier`, written in Rust;
-`klassifier.exe` on Windows) on the targeted photos. The app scores each photo
+Plug-in Extras**. It runs a small console app (`keywriter`, written in Rust;
+`keywriter.exe` on Windows) on the targeted photos. The app scores each photo
 against a list of labels ("dog", "beach", "sunset", ...) with the
 [SigLIP](https://huggingface.co/google/siglip-base-patch16-224) image model, and
 the plugin shows the suggested keywords for each photo in a review window. The
 plugin's windows (the options dialog, the review and its report) are
-`klassifier-ui`, also Rust, built with [Slint](https://slint.dev); on macOS
-it's in `Klassifier.app`, so it shows as Klassifier in the Dock. When you
+`keywriter-ui`, also Rust, built with [Slint](https://slint.dev); on macOS
+it's in `Keywriter.app`, so it shows as Keywriter in the Dock. When you
 accept the keywords, the plugin adds them to the photos in the catalog.
 
 The model runs on the GPU and falls back to the CPU:
@@ -22,7 +22,7 @@ The model runs on the GPU and falls back to the CPU:
   the CPU on an M3 (60 ms against 125 ms per photo). CoreML isn't used: it
   can run almost none of this model.
 
-`Klassifier.log` names what it ran on (`backend=DirectML gpu=NVIDIA GeForce
+`Keywriter.log` names what it ran on (`backend=DirectML gpu=NVIDIA GeForce
 RTX 4090`, `backend=WebGPU gpu=Apple M3`), and so does the report shown when
 no photo could be classified.
 
@@ -89,8 +89,8 @@ version deployed to that folder (see [CLAUDE.md](CLAUDE.md)). Each platform's
 deploy folder keeps its own record, so one version can be deployed to both.
 
 Cargo builds each version as new files, so the first build of a new version
-(`make test`, `make clippy` or `make build`) first deletes the klassifier crate's old
-build outputs in `klassifier/target` (`tools/clean-stale.sh`); the dependencies stay
+(`make test`, `make clippy` or `make build`) first deletes the keywriter crate's old
+build outputs in `keywriter/target` (`tools/clean-stale.sh`); the dependencies stay
 built. Debug builds keep full debug info for this crate and only line numbers for the
 dependencies, which keeps the test programs small.
 
@@ -103,23 +103,23 @@ make deploy
 Or press **Ctrl+Shift+B** (**Cmd+Shift+B** on a Mac) in VS Code. This checks
 the Lua syntax, runs clippy on the deployed build with warnings as errors
 (`make clippy`, so a lint stops the deploy), builds the two apps, assembles the
-finished plugin in `dist/Klassifier.lrplugin` (gitignored; `make dist` does just
+finished plugin in `dist/Keywriter.lrplugin` (gitignored; `make dist` does just
 this step), and copies it to the deploy folder. Only changed files are copied,
 so the model is copied once, and `dist/` links to the model in `vendor/` rather
 than copying it. Lightroom runs the deployed copy, so it only changes on a
 deploy. The deploy folder is:
 
-- Windows: `C:\Users\<you>\lr-plugins\Klassifier.lrplugin`, in your Windows
+- Windows: `C:\Users\<you>\lr-plugins\Keywriter.lrplugin`, in your Windows
   user folder, which `make` gets from `cmd.exe`. It's on the Windows drive
   because Lightroom can't run the plugin well from WSL's files.
-- macOS: `~/Library/Application Support/Adobe/Lightroom/Modules/Klassifier.lrplugin`,
+- macOS: `~/Library/Application Support/Adobe/Lightroom/Modules/Keywriter.lrplugin`,
   which Lightroom loads by itself.
 
 `make reveal` opens the deploy folder in Finder or Explorer.
 
 On macOS the build (`make build`, run by `make deploy`) also wraps
-`klassifier-ui` in `Klassifier.app`, with `Info.plist` from
-`klassifier/assets/macos/`, the icon and an ad-hoc signature.
+`keywriter-ui` in `Keywriter.app`, with `Info.plist` from
+`keywriter/assets/macos/`, the icon and an ad-hoc signature.
 
 To deploy somewhere else:
 
@@ -149,10 +149,10 @@ On Windows:
 
 1. Run `make deploy`.
 2. Open Lightroom Classic and go to **File > Plug-in Manager**.
-3. Click **Add** and select `C:\Users\<you>\lr-plugins\Klassifier.lrplugin`
-   (`make reveal` opens it). Don't add the repo's `Klassifier.lrplugin` folder;
+3. Click **Add** and select `C:\Users\<you>\lr-plugins\Keywriter.lrplugin`
+   (`make reveal` opens it). Don't add the repo's `Keywriter.lrplugin` folder;
    it doesn't contain the exe or the model.
-4. Confirm the plugin shows up as "Klassifier" with status
+4. Confirm the plugin shows up as "Keywriter" with status
    "Installed and running". Click **Done**.
 
 On macOS:
@@ -160,12 +160,12 @@ On macOS:
 1. Run `make deploy`.
 2. Restart Lightroom Classic. It loads plug-ins from the Modules folder at
    startup, so there's nothing to add. Don't **Add** the repo's
-   `Klassifier.lrplugin` folder: it has no apps or model, and since both
+   `Keywriter.lrplugin` folder: it has no apps or model, and since both
    copies have the same plugin ID, Lightroom then runs that one and disables
-   the deployed one ("klassifier-ui: No such file or directory"). If that
+   the deployed one ("keywriter-ui: No such file or directory"). If that
    happened, **Remove** the repo entry in the Plug-in Manager and **Enable**
    the one in the Modules folder.
-3. In **File > Plug-in Manager**, confirm "Klassifier" shows as "Installed and
+3. In **File > Plug-in Manager**, confirm "Keywriter" shows as "Installed and
    running", with its path in the Modules folder.
 
 ## Usage
@@ -184,7 +184,7 @@ On macOS:
   again.
 - Videos are skipped. Virtual copies that share a file with another targeted
   photo are processed only once, and share its suggestions.
-- Photos go to `klassifier` 100 at a time, with a progress bar. Cancel
+- Photos go to `keywriter` 100 at a time, with a progress bar. Cancel
   takes effect between batches. On Windows a console window may flash for
   each batch. Each batch spends about half a second loading the model, then
   roughly 30 ms per ARW and 60-120 ms per CR2 or JPEG on Windows (about
@@ -247,7 +247,7 @@ On macOS:
 
 ### Scores and suggestions
 
-The app's output for each photo (in `Klassifier.log`; see
+The app's output for each photo (in `Keywriter.log`; see
 [Running the app directly](#running-the-app-directly)) has its top 10 labels
 with two numbers each, and a match level:
 
@@ -300,7 +300,7 @@ nothing closer. The fix is to add a label that describes it.
     until it's fixed. Leaving it then (another preset, **+**, **⧉**,
     **Done**, Esc or closing the window) asks to keep editing or discard the
     changes. A new preset left empty is simply dropped.
-- **Your own presets** are plain `.txt` files in the `Klassifier Label Sets`
+- **Your own presets** are plain `.txt` files in the `Keywriter Label Sets`
   folder in Lightroom's app data folder
   (`~/Library/Application Support/Adobe/Lightroom/` on macOS,
   `%APPDATA%\Adobe\Lightroom\` on Windows), so they're easy to back up.
@@ -309,7 +309,7 @@ nothing closer. The fix is to add a label that describes it.
   built-in preset (once the way to change one) is renamed to
   `<name> (mine).txt`, so both are listed, and if it was your remembered
   choice it stays selected.
-- **The built-in presets** are in `Klassifier.lrplugin/label-sets/`, which is
+- **The built-in presets** are in `Keywriter.lrplugin/label-sets/`, which is
   replaced with each plugin update. To ship a new built-in preset, add a file
   there and run `make deploy`. The plugin comes with:
   - **General** (the default): a bit of everything.
@@ -366,7 +366,7 @@ named as the label.
 Only the part before `=>` is shown to the model, so adding mappings doesn't
 change the scores, and the cached label embeddings are still used. If the
 same label appears twice with different mappings, the first one is used and
-the app prints a warning (in `Klassifier.log`). A mapping with an empty
+the app prints a warning (in `Keywriter.log`). A mapping with an empty
 name, like `bird =>` or `bird => Wildlife >> Bird`, is an error that names
 the file and line. The **Nature and Animals** preset maps its birds and animals this way, as
 an example. Hints can't have mappings.
@@ -385,7 +385,7 @@ upright using their EXIF orientation.
 ### Running the app directly
 
 ```bash
-klassifier [options] [paths...]
+keywriter [options] [paths...]
 ```
 
 - `--list <file>` reads photo paths from a UTF-8 file, one per line.
@@ -406,38 +406,55 @@ klassifier [options] [paths...]
   plugin uses these as the review window's stand-in thumbnails.
 
 The output is tab-separated, one line per photo (format documented in
-`klassifier/src/output.rs`):
+`keywriter/src/output.rs`):
 
 ```
-#klassifier	2.9.16	backend=DirectML	gpu=NVIDIA GeForce RTX 4090
+#keywriter	2.9.16	backend=DirectML	gpu=NVIDIA GeForce RTX 4090
 #model	load_ms=520	labels=98	label_cache=hit
 OK	D:\Photos\DSC09840.dng	preview	683	1024	270	22		Forest=0.1589;Tree=0.1422;Landscape=0.0235;River=0.0147;Lake=0.0074	Forest=0.4512;Tree=0.3628;Landscape=0.0681;River=0.0418;Lake=0.0306	strong	Forest;Tree;Landscape;River	
 ERR	D:\Photos\IMG_0001.HEIC	unsupported: .heic
 #summary	ok=1	err=1	ms=40
 ```
 
-The review window is `klassifier-ui --review --in <file>`; the file it
-reads and what it prints are described in `klassifier/src/ui_model.rs`.
-`klassifier-ui --demo <folder>` is what `make ui-demo` runs.
+The review window is `keywriter-ui --review --in <file>`; the file it
+reads and what it prints are described in `keywriter/src/ui_model.rs`.
+`keywriter-ui --demo <folder>` is what `make ui-demo` runs.
 
 ## Updating the plugin
 
 Run `make deploy`, then in **File > Plug-in Manager** select the plugin and
 click **Reload Plug-in** (or restart Lightroom).
 
+### Switching from Klassifier
+
+Keywriter was called Klassifier before version 4.0.0. Lightroom sees it as a
+new plugin, so remove the old one, or both offer **Classify Photos**.
+
+1. Deploy or download Keywriter.
+2. On Windows, open **File > Plug-in Manager**, select "Klassifier" and click
+   **Remove**, then click **Add** and select `Keywriter.lrplugin`. On macOS,
+   quit Lightroom, delete `Klassifier.lrplugin` from the Modules folder, add
+   `Keywriter.lrplugin` there (`make deploy` does this) and start Lightroom.
+3. Delete the old `Klassifier.lrplugin` folder if it's still there.
+
+The first Classify Photos renames your `Klassifier Label Sets` folder to
+`Keywriter Label Sets`, so your presets and hidden built-ins carry over. If
+both folders exist, only the new one is used. Remembered settings (the last
+preset, hints and window positions) start fresh.
+
 ## Logs
 
-The plugin writes to `Klassifier.log` in Lightroom's logs folder, including
-the exact command line used to run `klassifier`. On macOS that's
-`~/Library/Logs/Adobe/Lightroom/LrClassicLogs/Klassifier.log`.
+The plugin writes to `Keywriter.log` in Lightroom's logs folder, including
+the exact command line used to run `keywriter`. On macOS that's
+`~/Library/Logs/Adobe/Lightroom/LrClassicLogs/Keywriter.log`.
 
 ## Uninstalling
 
-On Windows, open **File > Plug-in Manager**, select "Klassifier", and click
-**Remove**. You can then delete `C:\Users\<you>\lr-plugins\Klassifier.lrplugin`.
+On Windows, open **File > Plug-in Manager**, select "Keywriter", and click
+**Remove**. You can then delete `C:\Users\<you>\lr-plugins\Keywriter.lrplugin`.
 
 On macOS, quit Lightroom and delete
-`~/Library/Application Support/Adobe/Lightroom/Modules/Klassifier.lrplugin`
+`~/Library/Application Support/Adobe/Lightroom/Modules/Keywriter.lrplugin`
 (the Plug-in Manager can only disable plug-ins in that folder).
 
 ## Testing
@@ -455,7 +472,7 @@ has Lua 5.1, `make lint` builds `luac` 5.1.5 from lua.org's source into
 names or wrong SDK calls.
 
 Next it checks the Rust formatting (`cargo fmt --check`; run `cargo fmt` in
-`klassifier/` to fix it) and runs clippy with warnings as errors. Either one
+`keywriter/` to fix it) and runs clippy with warnings as errors. Either one
 failing fails `make test`. Then it runs the app's tests natively. They cover
 reading previews and the review window's data (what it reads from and returns
 to the plugin, and the texts it shows), not the classifier, which needs ONNX
@@ -490,7 +507,7 @@ aren't kept.
 To get a build to try, start the workflow by hand: **Actions > Build > Run
 workflow**. That run also runs `make dist` and keeps both plugins as zips on the
 run's page under **Artifacts** for 30 days, named after the version
-(`Klassifier-3.2.2-build66-macos.zip`). You need to be signed in to GitHub to
+(`Keywriter-3.2.2-build66-macos.zip`). You need to be signed in to GitHub to
 download them.
 
 To release a build you've tried, promote it: **Actions > Release > Run
@@ -504,14 +521,14 @@ build. The release notes start with the install steps in
 ## The app icon
 
 The exes' icon (Explorer, the taskbar), the macOS app's icon (the Dock) and
-the windows' icon come from `klassifier/assets/klassifier.svg`. After editing
+the windows' icon come from `keywriter/assets/keywriter.svg`. After editing
 it, run `python3 tools/make-icons.py` (needs `pip install resvg-py pillow`) to
-remake `klassifier.ico`, `klassifier.icns` and `klassifier.png` next to it, and
+remake `keywriter.ico`, `keywriter.icns` and `keywriter.png` next to it, and
 commit all four. The build uses those files, so building doesn't need Python.
 
 ## License
 
-Klassifier is under the MIT license (see [LICENSE](LICENSE)). The SigLIP model,
+Keywriter is under the MIT license (see [LICENSE](LICENSE)). The SigLIP model,
 ONNX Runtime, DirectML (Windows), the rawler library and Slint are under their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). `make deploy` copies these
 files into the plugin folder.

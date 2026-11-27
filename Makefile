@@ -4,9 +4,9 @@
 # ONNX Runtime files, the apps, the deploy folder, reveal, ui-demo) is in mk/$(PLATFORM).mk;
 # the rest is here.
 PLATFORM    ?= $(if $(filter Darwin,$(shell uname -s)),macos,windows)
-PLUGIN      := Klassifier.lrplugin
+PLUGIN      := Keywriter.lrplugin
 DIST        := dist/$(PLUGIN)
-RELEASE      = klassifier/target/$(TARGET)/release
+RELEASE      = keywriter/target/$(TARGET)/release
 
 # Runtime files that aren't committed: ONNX Runtime ($(RUNTIME_DIR), per platform) and the
 # SigLIP model (shared). `make fetch` downloads them; `make dist` puts them next to the apps.
@@ -43,13 +43,13 @@ all: deploy
 # builds $(LUAC)).
 include mk/$(PLATFORM).mk
 
-# Each version would otherwise leave its builds behind in klassifier/target (about 0.5 GB a
+# Each version would otherwise leave its builds behind in keywriter/target (about 0.5 GB a
 # version): when the version changes, the crate's old outputs go first (tools/clean-stale.sh).
 clean-stale:
 	@tools/clean-stale.sh
 
 cargo-build: clean-stale
-	cd klassifier && cargo build --release --target $(TARGET)
+	cd keywriter && cargo build --release --target $(TARGET)
 
 build: cargo-build $(PACKAGE)
 
@@ -63,13 +63,13 @@ lint: $(LUAC_DEP)
 	fi
 
 test: lint clean-stale
-	cd klassifier && cargo fmt --check
-	cd klassifier && cargo clippy $(TEST_FLAGS) --all-targets -- -D warnings
-	cd klassifier && cargo test $(TEST_FLAGS)
+	cd keywriter && cargo fmt --check
+	cd keywriter && cargo clippy $(TEST_FLAGS) --all-targets -- -D warnings
+	cd keywriter && cargo test $(TEST_FLAGS)
 
 # The deployed build, the review window and platform-specific code included.
 clippy: clean-stale
-	cd klassifier && cargo clippy --release --target $(TARGET) --all-targets -- -D warnings
+	cd keywriter && cargo clippy --release --target $(TARGET) --all-targets -- -D warnings
 
 fetch: $(RUNTIME) $(MODELS)
 
@@ -119,5 +119,5 @@ DEMO_COUNT  ?= 500
 DEMO_DIR    := $(CACHE)/ui-demo
 
 clean:
-	cd klassifier && cargo clean
+	cd keywriter && cargo clean
 	rm -rf dist

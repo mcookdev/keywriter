@@ -3,8 +3,8 @@
 ## Versioning
 
 The version is defined in two places that must stay in sync:
-- `Klassifier.lrplugin/Info.lua`: `VERSION = { major, minor, revision, build }`
-- `klassifier/Cargo.toml`: `version = "major.minor.revision"`
+- `Keywriter.lrplugin/Info.lua`: `VERSION = { major, minor, revision, build }`
+- `keywriter/Cargo.toml`: `version = "major.minor.revision"`
 
 With every build (any change to the plugin, the app, docs or build tooling), and before
 *every* `make deploy`, including debug and experiment builds that won't be committed:

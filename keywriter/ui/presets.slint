@@ -1,0 +1,476 @@
+// The Keyword Presets Manager: the keyword presets on the left (built-ins locked), the
+// selected one's text on the right, editable for the user's own and saved as it's typed.
+// Opened from the Classify Photos dialog. See src/bin/keywriter-ui/presets_window.rs.
+import { Button, CheckBox, LineEdit, ListView, ScrollView, TextEdit } from "std-widgets.slint";
+import { Tip } from "tip.slint";
+
+export struct PresetRow {
+    name: string,
+    builtin: bool,
+    // A built-in left out of the Classify Photos menu.
+    hidden: bool,
+}
+
+// A padlock, for built-in presets.
+component Lock inherits Path {
+    width: 10px;
+    height: 12px;
+    viewbox-width: 10;
+    viewbox-height: 12;
+    commands: "M 2.5 5.5 L 2.5 3.5 A 2.5 2.5 0 0 1 7.5 3.5 L 7.5 5.5 M 1 5.5 L 9 5.5 L 9 11 L 1 11 Z";
+    stroke: #c8c8c8;
+    stroke-width: 1.1px;
+    fill: transparent;
+}
+
+// A small square button with a drawn icon (`commands` in a 12 x 12 box).
+component IconButton inherits Rectangle {
+    in property <string> commands;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 26px;
+    height: 24px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.enabled ? #4a4a4a : #383838;
+    background: !root.enabled ? #262626 : touch.pressed ? #444444 : touch.has-hover ? #383838 : #2d2d2d;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    Path {
+        width: 12px;
+        height: 12px;
+        viewbox-width: 12;
+        viewbox-height: 12;
+        commands: root.commands;
+        stroke: root.enabled ? #c8c8c8 : #555555;
+        stroke-width: 1.2px;
+        fill: transparent;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    // Above the button: the list toolbar is at the bottom of the window.
+    Tip {
+        x: 0;
+        y: -self.height - 4px;
+        text: root.label;
+        hovering: touch.has-hover;
+    }
+}
+
+export component PresetsWindow inherits Window {
+    title: "Keyword Presets Manager";
+    icon: @image-url("../assets/keywriter.png");
+    preferred-width: 720px;
+    preferred-height: 480px;
+    min-width: 560px;
+    min-height: 360px;
+    background: #262626;
+    default-font-size: 12px;
+    forward-focus: keys;
+
+    in property <[PresetRow]> presets;
+    // The selected preset; set from Rust, which `select` asks.
+    in property <int> selected;
+    // The selected preset's text as edited, and as saved.
+    in-out property <string> edit-text;
+    in property <string> original-text;
+    // The selected preset is new, not saved yet.
+    in property <bool> draft;
+    // The selected preset's file couldn't be read: shown read-only, so a save can't replace it.
+    in property <bool> locked;
+    in property <string> mono-font;
+    // The last file operation that failed, or "".
+    in property <string> error;
+    // check_preset_text and name_problem (presets.rs), "" when fine.
+    pure callback problem-with(string) -> string;
+    pure callback name-problem(string) -> string;
+    callback select(int);
+    callback new();
+    callback duplicate();
+    // Delete was confirmed.
+    callback delete();
+    // The text was typed in (Rust saves it once typing pauses).
+    callback edited();
+    // "Show in menu" was ticked or unticked for the selected built-in.
+    callback show-in-menu(bool);
+    // A new name that name-problem allows.
+    callback rename(string);
+    // The selected built-in is in the Classify Photos menu (its "Show in menu" box).
+    in-out property <bool> shown-in-menu;
+    // Why the edits can't be saved, for ask-unsaved.
+    in property <string> unsaved-reason;
+    // To ask-unsaved: 0 Keep Editing, 1 Discard Changes.
+    callback unsaved-answer(int);
+    callback done();
+
+    property <PresetRow> current: root.presets[root.selected];
+    property <bool> editable: !root.current.builtin && !root.locked;
+    out property <bool> dirty: root.editable && (root.draft || root.edit-text != root.original-text);
+    out property <string> problem: !root.editable ? "" : root.problem-with(root.edit-text);
+    property <bool> renaming;
+
+    public function confirm-delete() {
+        confirm.show();
+    }
+    public function ask-unsaved() {
+        unsaved.show();
+    }
+    public function start-rename() {
+        root.renaming = true;
+        name-edit.text = root.current.name;
+        name-edit.focus();
+        name-edit.select-all();
+    }
+    public function cancel-rename() {
+        if (root.renaming) {
+            root.renaming = false;
+            // Out of the hidden name box, so keys don't go to it.
+            editor.focus();
+        }
+    }
+    // Commits the name being typed, if it can be used.
+    public function finish-rename() {
+        if (root.renaming && root.name-problem(name-edit.text) == "") {
+            root.renaming = false;
+            if (name-edit.text != root.current.name) {
+                root.rename(name-edit.text);
+            }
+            editor.focus();
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.renaming) {
+                    root.renaming = false;
+                    editor.focus();
+                } else {
+                    root.done();
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            HorizontalLayout {
+                vertical-stretch: 1;
+                // The list.
+                VerticalLayout {
+                    width: 190px;
+                    ListView {
+                        vertical-stretch: 1;
+                        for row[i] in root.presets: Rectangle {
+                            height: 26px;
+                            background: i == root.selected ? #3a4a5e : row-touch.has-hover ? #2f2f2f : transparent;
+                            row-touch := TouchArea {
+                                clicked => {
+                                    root.select(i);
+                                }
+                            }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                Rectangle {
+                                    width: 10px;
+                                    if row.builtin: Lock {
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: i == root.selected && root.dirty ? row.name + " •" : row.name;
+                                    color: row.hidden ? (i == root.selected ? #b0b0b0 : #808080) : i == root.selected ? #ffffff : #d8d8d8;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: #383838;
+                    }
+                    HorizontalLayout {
+                        padding: 8px;
+                        padding-left: 12px;
+                        spacing: 6px;
+                        alignment: start;
+                        IconButton {
+                            label: "New preset";
+                            commands: "M 6 1 L 6 11 M 1 6 L 11 6";
+                            clicked => {
+                                root.new();
+                            }
+                        }
+                        IconButton {
+                            label: "Duplicate preset";
+                            // Two overlapping squares.
+                            commands: "M 4 1 L 11 1 L 11 8 L 4 8 Z M 1 4 L 1 11 L 8 11 L 8 8";
+                            clicked => {
+                                root.duplicate();
+                            }
+                        }
+                        IconButton {
+                            label: "Delete preset";
+                            commands: "M 2 6 L 10 6";
+                            enabled: !root.current.builtin && root.presets.length > 0;
+                            clicked => {
+                                root.confirm-delete();
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 1px;
+                    background: #383838;
+                }
+                // The selected preset.
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 22px;
+                        if root.current.builtin: VerticalLayout {
+                            alignment: center;
+                            Lock { }
+                        }
+                        if !root.renaming: Text {
+                            text: root.current.name;
+                            font-size: 13px;
+                            color: #f0f0f0;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            name-touch := TouchArea {
+                                enabled: !root.current.builtin;
+                                mouse-cursor: root.current.builtin ? default : text;
+                                clicked => {
+                                    root.start-rename();
+                                }
+                            }
+                        }
+                        name-edit := LineEdit {
+                            visible: root.renaming;
+                            width: root.renaming ? 260px : 0px;
+                            accepted => {
+                                root.finish-rename();
+                            }
+                            // Clicking away (into the text, say) keeps the new name.
+                            changed has-focus => {
+                                if (!self.has-focus) {
+                                    root.finish-rename();
+                                }
+                            }
+                        }
+                        if root.renaming: Text {
+                            text: root.name-problem(name-edit.text);
+                            color: #e8b85a;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if !root.current.builtin && !root.renaming: Text {
+                            text: "click the name to rename";
+                            color: #7a7a7a;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if root.current.builtin: Text {
+                            text: "built-in · duplicate it to make changes";
+                            color: #9a9a9a;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        if root.current.builtin: CheckBox {
+                            text: "Show in menu";
+                            // Two-way: a click would break a one-way binding, and the box would
+                            // then keep its state when another preset is selected.
+                            checked <=> root.shown-in-menu;
+                            toggled => {
+                                root.show-in-menu(self.checked);
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        editor := TextEdit {
+                            width: 100%;
+                            height: 100%;
+                            visible: root.editable;
+                            enabled: root.editable;
+                            text <=> root.edit-text;
+                            wrap: no-wrap;
+                            font-family: root.mono-font;
+                            font-size: 12px;
+                            edited => {
+                                root.edited();
+                            }
+                        }
+                        // Built-in (or unreadable) text: scrolls, but no cursor to type with.
+                        if !root.editable: Rectangle {
+                            border-radius: 4px;
+                            border-width: 1px;
+                            border-color: #3c3c3c;
+                            background: #232323;
+                            ScrollView {
+                                content-width: max(self.visible-width, view-text.preferred-width + 20px);
+                                content-height: view-text.preferred-height + 16px;
+                                view-text := Text {
+                                    x: 10px;
+                                    y: 8px;
+                                    text: root.edit-text;
+                                    font-family: root.mono-font;
+                                    font-size: 12px;
+                                    color: #a8a8a8;
+                                }
+                            }
+                        }
+                    }
+                    if root.problem != "": Text {
+                        text: root.problem;
+                        color: #e8b85a;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: #383838;
+            }
+            HorizontalLayout {
+                padding: 10px;
+                padding-left: 12px;
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.error;
+                    color: #e8b85a;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Button {
+                    text: "Done";
+                    primary: true;
+                    clicked => {
+                        root.done();
+                    }
+                }
+            }
+        }
+    }
+
+    confirm := PopupWindow {
+        width: 340px;
+        height: 104px;
+        x: (root.width - 340px) / 2;
+        y: (root.height - 104px) / 2;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: #1e1e1e;
+            border-color: #555555;
+            border-width: 1px;
+            border-radius: 4px;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                Text {
+                    text: "Delete \"\{root.current.name}\"?";
+                    color: #e0e0e0;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Button {
+                        text: "Cancel";
+                        clicked => {
+                            confirm.close();
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: "Delete";
+                        primary: true;
+                        clicked => {
+                            confirm.close();
+                            keys.focus();
+                            root.delete();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    unsaved := PopupWindow {
+        width: 420px;
+        height: 132px;
+        x: (root.width - 420px) / 2;
+        y: (root.height - 132px) / 2;
+        close-policy: no-auto-close;
+        Rectangle {
+            background: #1e1e1e;
+            border-color: #555555;
+            border-width: 1px;
+            border-radius: 4px;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Text {
+                    text: "Your changes to \"\{root.current.name}\" can't be saved.";
+                    color: #e0e0e0;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.unsaved-reason;
+                    color: #a0a0a0;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Button {
+                        text: "Discard Changes";
+                        clicked => {
+                            unsaved.close();
+                            root.unsaved-answer(1);
+                        }
+                    }
+                    Button {
+                        text: "Keep Editing";
+                        primary: true;
+                        clicked => {
+                            unsaved.close();
+                            root.unsaved-answer(0);
+                            editor.focus();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

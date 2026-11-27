@@ -38,7 +38,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: klassifier
+          workspaces: keywriter
       # luac 5.1's source and build, on every run: lua.org is often unreachable from CI.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -55,7 +55,7 @@ jobs:
       # Lua syntax (luac 5.1, built from source), rustfmt, clippy and the tests.
       - run: make test
       - run: make clippy
-      # The binaries and Klassifier.app, ad-hoc signed.
+      # The binaries and Keywriter.app, ad-hoc signed.
       - run: make build
       # On demand: the plugin in dist/, with ONNX Runtime and the model.
       - if: env.DIST == 'true'
@@ -66,8 +66,8 @@ jobs:
         if: env.DIST == 'true'
         id: zip
         run: |
-          name=Klassifier-$(tools/version-name.sh)-macos.zip
-          ditto -c -k --keepParent dist/Klassifier.lrplugin "$name"
+          name=Keywriter-$(tools/version-name.sh)-macos.zip
+          ditto -c -k --keepParent dist/Keywriter.lrplugin "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - if: env.DIST == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -93,7 +93,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: klassifier
+          workspaces: keywriter
       # ONNX Runtime with DirectML, and the model.
       - if: env.DIST == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -110,8 +110,8 @@ jobs:
         if: env.DIST == 'true'
         id: zip
         run: |
-          name=Klassifier-$(tools/version-name.sh)-windows.zip
-          (cd dist && zip -qr "../$name" Klassifier.lrplugin)
+          name=Keywriter-$(tools/version-name.sh)-windows.zip
+          (cd dist && zip -qr "../$name" Keywriter.lrplugin)
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - if: env.DIST == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

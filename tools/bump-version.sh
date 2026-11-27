@@ -1,6 +1,6 @@
 #!/bin/sh
 # Bumps the version in both places it is kept (CLAUDE.md, Versioning): Info.lua and
-# klassifier/Cargo.toml. The build number always goes up by 1.
+# keywriter/Cargo.toml. The build number always goes up by 1.
 # Usage: tools/bump-version.sh [revision|minor|major]   (default: revision)
 #   revision  bug fixes, docs, build tooling: 2.9.12 -> 2.9.13
 #   minor     new features:                   2.9.12 -> 2.10.0
@@ -8,8 +8,8 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-info=Klassifier.lrplugin/Info.lua
-cargo=klassifier/Cargo.toml
+info=Keywriter.lrplugin/Info.lua
+cargo=keywriter/Cargo.toml
 part=${1:-revision}
 
 # "major minor revision build" from Info.lua.

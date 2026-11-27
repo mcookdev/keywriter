@@ -4,13 +4,13 @@ TARGET       := aarch64-apple-darwin
 DEPLOY_DIR   ?= $(HOME)/Library/Application Support/Adobe/Lightroom/Modules
 TEST_FLAGS   := --target $(TARGET)
 
-# The review window is an app bundle, so it has the Klassifier name and icon in the Dock and
-# Cmd-Tab. The plugin runs its binary directly (Exec.lua). klassifier is a plain binary.
-APP          := $(RELEASE)/Klassifier.app
-DIST_FILES    = $(RELEASE)/klassifier $(APP)
+# The review window is an app bundle, so it has the Keywriter name and icon in the Dock and
+# Cmd-Tab. The plugin runs its binary directly (Exec.lua). keywriter is a plain binary.
+APP          := $(RELEASE)/Keywriter.app
+DIST_FILES    = $(RELEASE)/keywriter $(APP)
 PACKAGE      := app
 # The bundle's version: Cargo.toml's, and Info.lua's build number.
-VERSION       = $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' klassifier/Cargo.toml | head -n 1)
+VERSION       = $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' keywriter/Cargo.toml | head -n 1)
 BUILD_NUMBER  = $(shell sed -n 's/.*build *= *\([0-9]*\).*/\1/p' $(PLUGIN)/Info.lua)
 
 # ONNX Runtime's macOS build (WebGPU included), from its GitHub release.
@@ -51,9 +51,9 @@ $(LUA51): $(LUA_PKG)
 app: cargo-build
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	sed -e 's/@VERSION@/$(VERSION)/g' -e 's/@BUILD@/$(BUILD_NUMBER)/g' klassifier/assets/macos/Info.plist > $(APP)/Contents/Info.plist
-	cp $(RELEASE)/klassifier-ui $(APP)/Contents/MacOS/
-	cp klassifier/assets/klassifier.icns $(APP)/Contents/Resources/
+	sed -e 's/@VERSION@/$(VERSION)/g' -e 's/@BUILD@/$(BUILD_NUMBER)/g' keywriter/assets/macos/Info.plist > $(APP)/Contents/Info.plist
+	cp $(RELEASE)/keywriter-ui $(APP)/Contents/MacOS/
+	cp keywriter/assets/keywriter.icns $(APP)/Contents/Resources/
 	codesign --force --sign - $(APP)
 
 # Shows the deployed plugin in Finder.
@@ -63,6 +63,6 @@ reveal:
 # Opens the review window. The stand-in thumbnails are made by the same native build of the app.
 ui-demo: build
 	mkdir -p $(DEMO_DIR)
-	cd klassifier && cargo run --release --quiet --target $(TARGET) --bin klassifier -- \
+	cd keywriter && cargo run --release --quiet --target $(TARGET) --bin keywriter -- \
 		--no-classify --thumbs $(abspath $(DEMO_DIR)) $(abspath $(DEMO_PHOTOS))/* > /dev/null
-	$(APP)/Contents/MacOS/klassifier-ui --demo $(DEMO_DIR) --count $(DEMO_COUNT) $(DEMO_ARGS)
+	$(APP)/Contents/MacOS/keywriter-ui --demo $(DEMO_DIR) --count $(DEMO_COUNT) $(DEMO_ARGS)
