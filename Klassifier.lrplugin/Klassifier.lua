@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
   Klassifier.lua
-  Asks for a label set and optional hints (Options.lua), runs klassifier on the
+  Asks for a keyword preset and optional hints (Options.lua), runs klassifier on the
   targeted photos in chunks, and opens the review window (Review.lua) with the keywords
   it suggests for each one. Save Keywords writes one photo's, Save All the rest (Keywords.lua). Thumbnails for
   the review are made along the way (Thumbs.lua).
@@ -103,8 +103,8 @@ end
 local function describeLabels(options)
 	local hints = table.concat(options.hints, ', ')
 	if options.onlyHints then return 'hints only (' .. hints .. ')' end
-	if hints == '' then return options.labelSet .. ' label set' end
-	return options.labelSet .. ' label set + hints (' .. hints .. ')'
+	if hints == '' then return options.labelSet .. ' preset' end
+	return options.labelSet .. ' preset + hints (' .. hints .. ')'
 end
 
 -- The target photos to classify, one entry per file: { path, photos, virtualCopies }.

@@ -386,7 +386,7 @@ fn options_problems_match_lua() {
     assert_eq!(options_problem("dog", true, false), None, "only hints: no set needed");
     assert_eq!(
         options_problem("dog", false, false).as_deref(),
-        Some("No label sets: add a .txt file to your label sets folder (the folder button).")
+        Some("No keyword presets: add a .txt file to your presets folder (the folder button).")
     );
     assert_eq!(
         options_problem(" , ", true, true).as_deref(),
@@ -394,7 +394,7 @@ fn options_problems_match_lua() {
     );
     assert_eq!(
         options_problem("cat, egret => Wildlife > Bird", false, true).as_deref(),
-        Some("Hints can't map to nested keywords: remove \"=>\" from \"egret => Wildlife > Bird\". Put mappings in a label set file instead.")
+        Some("Hints can't map to nested keywords: remove \"=>\" from \"egret => Wildlife > Bird\". Put mappings in a keyword preset instead.")
     );
 }
 

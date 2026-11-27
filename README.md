@@ -167,7 +167,7 @@ On macOS:
 - Select one or more photos (optional).
 - Go to **File > Plug-in Extras > Classify Photos** (or **Library > Plug-in
   Extras > Classify Photos**).
-- A dialog asks for the label set and optional hints (see below), then
+- A dialog asks for the keyword preset and optional hints (see below), then
   classifies when you click **Classify N photos** (or press Enter). If nothing
   is selected, Lightroom targets the whole filmstrip, so check the count.
   Above 500 photos the dialog warns that it can take a while. Esc cancels. It
@@ -188,7 +188,7 @@ On macOS:
   It's moved back onto the screen if part of it would be off. It shows all
   the photos in a scrolling grid that fills the window's width, each with its
   file name and how many keywords it will get ("3 Keywords", or "0 Keywords"
-  when nothing was suggested). The top shows the totals, the label set, and
+  when nothing was suggested). The top shows the totals, the preset, and
   how many files failed, were unsupported or were skipped. When some failed,
   "N failed" is a link that opens the report below with each photo's error.
 - Thumbnails show Lightroom's rendering of each photo, with your edits and
@@ -215,7 +215,7 @@ On macOS:
   ticked or suggested get nothing. Keywords are only added,
   never removed, and a keyword that already exists is reused, whatever its
   case (`bird` reuses `Bird`). New keywords are top level, named as in the
-  label set, unless the label set maps the label to a nested keyword (see
+  preset, unless the preset maps the label to a nested keyword (see
   [Nested keywords](#nested-keywords)). Virtual copies of a photo get the same keywords. The grid marks
   them: "+1 virtual copy" under a photo means the original and one virtual
   copy are in the batch and both get its keywords; "virtual copy" means only
@@ -233,7 +233,7 @@ On macOS:
   Lightroom quitting. Reopen Lightroom and run Classify Photos again.
 - If no photo could be classified, a report opens instead of the review
   window: how many failed or were unsupported or skipped, what it ran on, the
-  label set, and each photo's error. The errors can be selected and copied
+  keyword preset, and each photo's error. The errors can be selected and copied
   (Ctrl+C, or Cmd+C on macOS). OK, Enter or Esc closes it. It also opens where you last left it.
 - The **ⓘ** button (About) shows the version, copyright and credits, and the Slint attribution its license asks for.
 - While Classify Photos is running or its review is open, starting it again
@@ -261,30 +261,31 @@ with two numbers each, and a match level:
 - A photo whose image is under 224 px on its long edge, the size the model
   works at, is flagged `small`: its labels are less reliable.
 
-### Labels, label sets and hints
+### Labels, keyword presets and hints
 
 The model can only choose among the labels it's given. If a photo gets an odd
 label (backstage makeup coming out as "halloween"), the list probably has
 nothing closer. The fix is to add a label that describes it.
 
-- **Label sets** are `.txt` files, one label per line, with `#` comments.
-  Each label is also the name of the keyword it becomes, so the sets spell
+- **Keyword presets** are `.txt` files, one label per line, with `#` comments.
+  Each label is also the name of the keyword it becomes, so the presets spell
   labels the way keywords should look (Title Case: `Bird in Flight`,
   `QR Code`). Case and punctuation don't matter to the model, which
   lowercases every label and drops punctuation (`Close-Up` and `closeup` are
   the same label to it), so changing them never changes the scores.
-- **Your own label sets** go in the `Klassifier Label Sets` folder in
+- **Your own presets** go in the `Klassifier Label Sets` folder in
   Lightroom's app data folder (`~/Library/Application Support/Adobe/Lightroom/`
   on macOS, `%APPDATA%\Adobe\Lightroom\` on Windows). The folder button next to
-  the **Label set** menu opens it, and creates it the first time. Add or edit
-  files there at any time, even with the dialog open: the menu lists the
+  the **Keyword preset** menu opens it, and creates it the first time. Add or
+  edit files there at any time, even with the dialog open: the menu lists the
   folder again each time it opens. Plugin updates leave this folder alone.
-  A set of yours with the same name as a built-in one replaces it, so to
-  change a built-in set, copy it from `Klassifier.lrplugin/label-sets/` into
-  your folder and edit the copy. Your copy then won't get the plugin's later
-  changes to that set.
-- **The built-in sets** are in `Klassifier.lrplugin/label-sets/`, which is
-  replaced with each plugin update. To ship a new built-in set, add a file
+  The menu lists the built-in presets first, then yours. Names are unique,
+  ignoring case: a file of yours named like a built-in preset (once the way
+  to change one) is renamed to `<name> (mine).txt`, so both are listed, and
+  if it was your remembered choice it stays selected. To change a built-in
+  preset, copy it into your folder under a new name and edit the copy.
+- **The built-in presets** are in `Klassifier.lrplugin/label-sets/`, which is
+  replaced with each plugin update. To ship a new built-in preset, add a file
   there and run `make deploy`. The plugin comes with:
   - **General** (the default): a bit of everything.
   - **Nature**: birds and other wildlife, sea life, insects, flowers,
@@ -312,27 +313,27 @@ nothing closer. The fix is to add a label that describes it.
     photos get plain labels like "child" or "landscape". Sort by the top
     label rather than the match level, which is low for this set.
 
-  A narrow set gives more specific labels ("egret" rather than "bird") but
-  can only pick from its own labels. A photo that doesn't fit the set shows
+  A narrow preset gives more specific labels ("egret" rather than "bird") but
+  can only pick from its own labels. A photo that doesn't fit the preset shows
   as a weak match.
 - **Hints** are extra labels for one run, typed in the dialog separated by
   commas or semicolons (e.g. `makeup, hair styling, backstage`). They're
-  added to the chosen set. Tick **Use only the hints** to label photos from
+  added to the chosen preset. Tick **Use only the hints** to label photos from
   your hints alone. Hints can't map to nested keywords. While a hint contains
   `=>`, or **Use only the hints** is ticked with no hints, the dialog says so
   and **Classify** stays disabled.
-- The dialog remembers the last set, hints and checkbox.
+- The dialog remembers the last preset, hints and checkbox.
 
 Each label becomes the prompt "a photo of <label>". Concrete nouns and short
 phrases ("dog", "makeup artist", "birthday party") work better than abstract
 ideas, and hints have to be labels like these, not a description of the
 shoot. A new combination of labels takes a second or two the first time while
 the text model computes them. They're then cached in the temp folder (`%TEMP%`, or `$TMPDIR` on macOS), and repeating
-the same set and hints costs nothing extra.
+the same preset and hints costs nothing extra.
 
 ### Nested keywords
 
-A line in a label set can say which Lightroom keyword its label becomes:
+A line in a keyword preset can say which Lightroom keyword its label becomes:
 
 ```
 Bird => Wildlife > Bird
@@ -351,10 +352,10 @@ change the scores, and the cached label embeddings are still used. If the
 same label appears twice with different mappings, the first one is used and
 the app prints a warning (in `Klassifier.log`). A mapping with an empty
 name, like `bird =>` or `bird => Wildlife >> Bird`, is an error that names
-the file and line. The **Nature** set maps its birds and animals this way, as
+the file and line. The **Nature** preset maps its birds and animals this way, as
 an example. Hints can't have mappings.
 
-Labels the model sees as the same (`Makeup` in a set and `makeup` as a hint)
+Labels the model sees as the same (`Makeup` in a preset and `makeup` as a hint)
 are kept once, in the spelling and with the mapping seen first.
 
 ### How RAW files are read

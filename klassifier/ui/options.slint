@@ -1,9 +1,9 @@
-// The Classify Photos options: label set, hints, and whether to use only the hints. The
+// The Classify Photos options: keyword preset, hints, and whether to use only the hints. The
 // entry is checked as it is typed; Classify stays disabled while there is a problem.
 // See src/bin/klassifier-ui/main.rs.
 import { Button, CheckBox, LineEdit } from "std-widgets.slint";
 
-// A dropdown for the label sets. Its list is a native Windows menu, which (unlike Slint's
+// A dropdown for the keyword presets. Its list is a native Windows menu, which (unlike Slint's
 // ComboBox popup) can extend past the dialog: the dialog is too short for a long list.
 component SetPicker inherits Rectangle {
     in property <[string]> sets;
@@ -66,7 +66,7 @@ component SetPicker inherits Rectangle {
     }
 }
 
-// Opens the user's label sets folder, to add or change sets.
+// Opens the user's keyword presets folder, to add or change presets.
 component FolderButton inherits Rectangle {
     callback clicked();
     width: 32px;
@@ -76,7 +76,7 @@ component FolderButton inherits Rectangle {
     border-color: #4a4a4a;
     background: touch.pressed ? #444444 : touch.has-hover ? #383838 : #2d2d2d;
     accessible-role: button;
-    accessible-label: "Open your label sets folder";
+    accessible-label: "Open your keyword presets folder";
     accessible-action-default => {
         root.clicked();
     }
@@ -112,7 +112,7 @@ export component OptionsWindow inherits Window {
 
     in property <[string]> sets;
     in-out property <int> set-index;
-    // The label set menu is opening: list the sets again (files may have been added).
+    // The preset menu is opening: list the presets again (files may have been added).
     callback refresh-sets();
     callback open-folder();
     in-out property <string> hints <=> hints-edit.text;
@@ -158,7 +158,7 @@ export component OptionsWindow inherits Window {
                 spacing: 8px;
                 Row {
                     Text {
-                        text: "Label set:";
+                        text: "Keyword preset:";
                         color: #d0d0d0;
                         horizontal-alignment: right;
                         vertical-alignment: center;
@@ -226,7 +226,7 @@ export component OptionsWindow inherits Window {
                     Rectangle { }
                     only := CheckBox {
                         horizontal-stretch: 1;
-                        text: "Use only the hints, not the label set";
+                        text: "Use only the hints, not the keyword preset";
                     }
                 }
             }

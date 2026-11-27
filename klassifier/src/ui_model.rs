@@ -503,9 +503,9 @@ pub fn parse_report(text: &str) -> Result<ReportInput> {
 pub struct OptionsInput {
     pub count: usize,
     pub warn_above: usize,
-    /// The label sets that come with the plugin.
+    /// The built-in keyword presets, which come with the plugin.
     pub builtin_dir: PathBuf,
-    /// The user's own label sets, which replace built-in ones of the same name.
+    /// The user's own keyword presets.
     pub user_dir: PathBuf,
     /// The set chosen last time, if any.
     pub label_set: Option<String>,
@@ -551,19 +551,19 @@ pub fn parse_hints(text: &str) -> Vec<&str> {
 }
 
 /// Why the options can't be used, as the plugin would say, or None if they can. `has_sets`:
-/// there is at least one label set to choose.
+/// there is at least one keyword preset to choose.
 pub fn options_problem(hints: &str, only_hints: bool, has_sets: bool) -> Option<String> {
     if !only_hints && !has_sets {
-        return Some("No label sets: add a .txt file to your label sets folder (the folder button).".into());
+        return Some("No keyword presets: add a .txt file to your presets folder (the folder button).".into());
     }
     let hints = parse_hints(hints);
     if only_hints && hints.is_empty() {
         return Some("Enter at least one hint, or untick \"Use only the hints\".".into());
     }
-    // The hints file is read like a label set, so "=>" would map a hint to a nested keyword.
+    // The hints file is read like a preset, so "=>" would map a hint to a nested keyword.
     hints.iter().find(|h| h.contains("=>")).map(|h| {
         format!(
-            "Hints can't map to nested keywords: remove \"=>\" from \"{h}\". Put mappings in a label set file instead."
+            "Hints can't map to nested keywords: remove \"=>\" from \"{h}\". Put mappings in a keyword preset instead."
         )
     })
 }
@@ -571,7 +571,7 @@ pub fn options_problem(hints: &str, only_hints: bool, has_sets: bool) -> Option<
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptionsChoice {
     pub label_set: String,
-    /// The label set's file; empty when only the hints are used and there are no sets.
+    /// The preset's file; empty when only the hints are used and there are no presets.
     pub label_file: PathBuf,
     pub hints: String,
     pub only_hints: bool,

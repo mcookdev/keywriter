@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
   Options.lua
-  The Classify Photos options: which label set, extra hints, and whether to use
+  The Classify Photos options: which keyword preset, extra hints, and whether to use
   only the hints. klassifier-ui --options asks for them (format in
   klassifier/src/ui_model.rs); the choices are remembered in the plugin's
   preferences.
@@ -22,9 +22,10 @@ local Options = {}
 -- Warn in the options dialog above this many photos (e.g. a whole filmstrip with nothing selected).
 local WARN_ABOVE = 500
 
--- Label sets are the .txt files in two folders: the plugin's own, replaced with the plugin on
--- every update, and the user's, which updates leave alone. A user set replaces a built-in one
--- of the same name. klassifier-ui lists them (list_label_sets in ui_model.rs).
+-- Keyword presets are the .txt files in two folders: the plugin's own (built-in, read-only),
+-- replaced with the plugin on every update, and the user's, which updates leave alone.
+-- klassifier-ui lists them (list_presets in presets.rs), renaming a user file named like a
+-- built-in to "<name> (mine)".
 local USER_LABEL_SET_DIR = 'Klassifier Label Sets'
 
 function Options.builtinLabelSetDir()
@@ -109,7 +110,7 @@ function Options.ask(context, photoCount)
 		prefs.labelSet = chosen.labelSet ~= '' and chosen.labelSet or nil
 	end
 	if result ~= 'ok' then return nil end
-	-- The set's file must be one of the label sets, unless only the hints are used.
+	-- The preset's file must be one of the presets, unless only the hints are used.
 	local file = chosen.labelFile
 	local fileOk = file and (isFileIn(file, builtinDir) or isFileIn(file, userDir))
 	if chosen.hints == nil or chosen.onlyHints == nil or not (fileOk or chosen.onlyHints) then
@@ -127,12 +128,12 @@ function Options.ask(context, photoCount)
 		LrDialogs.message('Classify Photos', 'Enter at least one hint, or untick "Use only the hints".', 'warning')
 		return nil
 	end
-	-- The hints file is read like a label set, so "=>" would map a hint to a nested keyword.
+	-- The hints file is read like a preset, so "=>" would map a hint to a nested keyword.
 	for _, hint in ipairs(options.hints) do
 		if hint:find('=>', 1, true) then
 			LrDialogs.message('Classify Photos',
 				'Hints can\'t map to nested keywords: remove "=>" from "' .. hint .. '".\n' ..
-				'Put mappings in a label set file instead.', 'warning')
+				'Put mappings in a keyword preset instead.', 'warning')
 			return nil
 		end
 	end
