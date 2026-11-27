@@ -5,8 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use klassifier::presets::{
-    check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets, name_problem,
-    read_preset_text, rename_preset, save_preset, Preset,
+    after_answer, check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets,
+    name_problem, read_preset_text, rename_preset, save_preset, Answer, Pending, Preset,
 };
 
 fn write_files(dir: &Path, names: &[&str]) {
@@ -248,4 +248,14 @@ fn renames_including_case_only() {
     assert_eq!(rename_preset(&shore, "Other").unwrap_err().kind(), io::ErrorKind::AlreadyExists);
     assert!(shore.path.exists());
     assert_eq!(rename_preset(&listing[0], "Mine").unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+}
+
+#[test]
+fn pending_actions_wait_for_unsaved_answer() {
+    assert_eq!(after_answer(Pending::Close, None, false, false), Some(Pending::Close));
+    assert_eq!(after_answer(Pending::Select(2), None, true, false), None, "must ask first");
+    assert_eq!(after_answer(Pending::New, Some(Answer::Discard), true, false), Some(Pending::New));
+    assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, false), None, "the save failed");
+    assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, true), Some(Pending::Close));
+    assert_eq!(after_answer(Pending::Duplicate, Some(Answer::Cancel), true, true), None);
 }

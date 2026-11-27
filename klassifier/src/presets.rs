@@ -253,3 +253,33 @@ pub fn rename_preset(preset: &Preset, new_name: &str) -> io::Result<Preset> {
     }
     Ok(Preset { name: new_name.to_string(), path, builtin: false })
 }
+
+/// What Manage Presets was asked to do, which unsaved changes may hold up.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Pending {
+    Select(usize),
+    New,
+    Duplicate,
+    Close,
+}
+
+/// The answer to "Save your changes?".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Answer {
+    Save,
+    Discard,
+    Cancel,
+}
+
+/// The action to run now, or None to stay put (and ask, if there's no answer yet). Without
+/// unsaved changes (`dirty`) it goes ahead; with them, after Discard, or after Save once the
+/// save succeeded (`saved`).
+pub fn after_answer(pending: Pending, answer: Option<Answer>, dirty: bool, saved: bool) -> Option<Pending> {
+    let go = match (dirty, answer) {
+        (false, _) => true,
+        (true, Some(Answer::Discard)) => true,
+        (true, Some(Answer::Save)) => saved,
+        (true, Some(Answer::Cancel) | None) => false,
+    };
+    go.then_some(pending)
+}

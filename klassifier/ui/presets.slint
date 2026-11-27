@@ -1,13 +1,11 @@
 // Manage Presets: the keyword presets on the left (built-ins locked), the selected one's text
-// on the right. Opened from the Classify Photos dialog. See
+// on the right, editable for the user's own. Opened from the Classify Photos dialog. See
 // src/bin/klassifier-ui/presets_window.rs.
-import { Button, ListView, TextEdit } from "std-widgets.slint";
+import { Button, LineEdit, ListView, TextEdit } from "std-widgets.slint";
 
 export struct PresetRow {
     name: string,
     builtin: bool,
-    // Has unsaved changes.
-    dirty: bool,
 }
 
 // A padlock, for built-in presets.
@@ -76,27 +74,73 @@ export component PresetsWindow inherits Window {
     in property <[PresetRow]> presets;
     // The selected preset; set from Rust, which `select` asks.
     in property <int> selected;
-    // The selected preset's text.
-    in property <string> text;
+    // The selected preset's text as edited, and as saved.
+    in-out property <string> edit-text;
+    in property <string> original-text;
+    // The selected preset is new, not saved yet.
+    in property <bool> draft;
     in property <string> mono-font;
     // The last file operation that failed, or "".
     in property <string> error;
+    // check_preset_text and name_problem (presets.rs), "" when fine.
+    pure callback problem-with(string) -> string;
+    pure callback name-problem(string) -> string;
     callback select(int);
+    callback new();
     callback duplicate();
     // Delete was confirmed.
     callback delete();
+    callback save();
+    callback revert();
+    // A new name that name-problem allows.
+    callback rename(string);
+    // To "Save your changes?": 0 Save, 1 Discard, 2 Cancel.
+    callback unsaved-answer(int);
     callback done();
 
     property <PresetRow> current: root.presets[root.selected];
+    out property <bool> dirty: !root.current.builtin && (root.draft || root.edit-text != root.original-text);
+    out property <string> problem: root.current.builtin ? "" : root.problem-with(root.edit-text);
+    property <bool> can-save: root.dirty && root.problem == "";
+    property <bool> renaming;
 
     public function confirm-delete() {
         confirm.show();
+    }
+    public function ask-unsaved() {
+        unsaved.show();
+    }
+    public function start-rename() {
+        root.renaming = true;
+        name-edit.text = root.current.name;
+        name-edit.focus();
+        name-edit.select-all();
+    }
+    function finish-rename() {
+        if (root.name-problem(name-edit.text) == "") {
+            root.renaming = false;
+            if (name-edit.text != root.current.name) {
+                root.rename(name-edit.text);
+            }
+            editor.focus();
+        }
     }
 
     keys := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Escape) {
-                root.done();
+                if (root.renaming) {
+                    root.renaming = false;
+                    editor.focus();
+                } else {
+                    root.done();
+                }
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                if (root.can-save) {
+                    root.save();
+                }
                 return accept;
             }
             return reject;
@@ -130,7 +174,7 @@ export component PresetsWindow inherits Window {
                                 }
                                 Text {
                                     horizontal-stretch: 1;
-                                    text: row.dirty ? row.name + " •" : row.name;
+                                    text: i == root.selected && root.dirty ? row.name + " •" : row.name;
                                     color: i == root.selected ? #ffffff : #d8d8d8;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -147,6 +191,13 @@ export component PresetsWindow inherits Window {
                         padding-left: 12px;
                         spacing: 6px;
                         alignment: start;
+                        IconButton {
+                            label: "New";
+                            commands: "M 6 1 L 6 11 M 1 6 L 11 6";
+                            clicked => {
+                                root.new();
+                            }
+                        }
                         IconButton {
                             label: "Duplicate";
                             // Two overlapping squares.
@@ -180,10 +231,36 @@ export component PresetsWindow inherits Window {
                             alignment: center;
                             Lock { }
                         }
-                        Text {
+                        if !root.renaming: Text {
                             text: root.current.name;
                             font-size: 13px;
                             color: #f0f0f0;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            name-touch := TouchArea {
+                                enabled: !root.current.builtin;
+                                mouse-cursor: root.current.builtin ? default : text;
+                                clicked => {
+                                    root.start-rename();
+                                }
+                            }
+                        }
+                        name-edit := LineEdit {
+                            visible: root.renaming;
+                            width: root.renaming ? 260px : 0px;
+                            accepted => {
+                                root.finish-rename();
+                            }
+                        }
+                        if root.renaming: Text {
+                            text: root.name-problem(name-edit.text);
+                            color: #e8b85a;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if !root.current.builtin && !root.renaming: Text {
+                            text: "click the name to rename";
+                            color: #7a7a7a;
                             vertical-alignment: center;
                             overflow: elide;
                         }
@@ -200,15 +277,20 @@ export component PresetsWindow inherits Window {
                     Rectangle {
                         vertical-stretch: 1;
                         opacity: root.current.builtin ? 0.7 : 1.0;
-                        TextEdit {
+                        editor := TextEdit {
                             width: 100%;
                             height: 100%;
-                            text: root.text;
-                            read-only: true;
+                            text <=> root.edit-text;
+                            read-only: root.current.builtin;
                             wrap: no-wrap;
                             font-family: root.mono-font;
                             font-size: 12px;
                         }
+                    }
+                    if root.problem != "": Text {
+                        text: root.problem;
+                        color: #e8b85a;
+                        wrap: word-wrap;
                     }
                 }
             }
@@ -226,6 +308,20 @@ export component PresetsWindow inherits Window {
                     color: #e8b85a;
                     vertical-alignment: center;
                     overflow: elide;
+                }
+                if !root.current.builtin: Button {
+                    text: "Revert";
+                    enabled: root.dirty && !root.draft;
+                    clicked => {
+                        root.revert();
+                    }
+                }
+                if !root.current.builtin: Button {
+                    text: "Save";
+                    enabled: root.can-save;
+                    clicked => {
+                        root.save();
+                    }
                 }
                 Button {
                     text: "Done";
@@ -276,6 +372,58 @@ export component PresetsWindow inherits Window {
                             confirm.close();
                             keys.focus();
                             root.delete();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    unsaved := PopupWindow {
+        width: 380px;
+        height: 104px;
+        x: (root.width - 380px) / 2;
+        y: (root.height - 104px) / 2;
+        close-policy: no-auto-close;
+        Rectangle {
+            background: #1e1e1e;
+            border-color: #555555;
+            border-width: 1px;
+            border-radius: 4px;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                Text {
+                    text: "Save your changes to \"\{root.current.name}\"?";
+                    color: #e0e0e0;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Button {
+                        text: "Cancel";
+                        clicked => {
+                            unsaved.close();
+                            root.unsaved-answer(2);
+                        }
+                    }
+                    Button {
+                        text: "Discard";
+                        clicked => {
+                            unsaved.close();
+                            root.unsaved-answer(1);
+                        }
+                    }
+                    Button {
+                        text: "Save";
+                        primary: true;
+                        enabled: root.problem == "";
+                        clicked => {
+                            unsaved.close();
+                            root.unsaved-answer(0);
                         }
                     }
                 }
