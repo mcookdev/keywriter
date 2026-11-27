@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use klassifier::presets::{
-    current_name, delete_preset, duplicate_preset, free_name, list_presets, read_preset_text, Preset,
+    check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets, read_preset_text, Preset,
 };
 
 fn write_files(dir: &Path, names: &[&str]) {
@@ -147,4 +147,30 @@ fn preset_text_reads_bom_and_crlf() {
     let file = user.join("Notepad.txt");
     fs::write(&file, "\u{feff}dog\r\ncat\r\n").unwrap();
     assert_eq!(read_preset_text(&file).unwrap(), "dog\ncat\n");
+}
+
+#[test]
+fn problem_line_numbers_count_comments_and_blanks() {
+    assert_eq!(
+        check_preset_text("# c\n\ndog\nbird =>\n").as_deref(),
+        Some("Line 4: empty keyword name after \"=>\" in \"bird =>\" (expected e.g. \"Wildlife > Bird\")")
+    );
+    assert_eq!(check_preset_text("=> Wildlife").as_deref(), Some("Line 1: no label before \"=>\" in \"=> Wildlife\""));
+    assert_eq!(check_preset_text("dog\nBird => Wildlife > Bird\n"), None);
+    assert_eq!(check_preset_text("dog\r\nbird =>").as_deref().map(|p| &p[..7]), Some("Line 2:"));
+}
+
+#[test]
+fn no_labels_is_a_problem() {
+    for text in ["", "\n\n", "# only a comment\n", "  \n\t\n"] {
+        assert_eq!(check_preset_text(text).as_deref(), Some("Add at least one keyword, one per line."), "{text:?}");
+    }
+}
+
+#[test]
+fn checks_a_long_preset_quickly() {
+    let text = "dog\nBird => Wildlife > Bird\n".repeat(5000);
+    let start = std::time::Instant::now();
+    assert_eq!(check_preset_text(&text), None);
+    assert!(start.elapsed() < std::time::Duration::from_millis(50), "{:?}", start.elapsed());
 }

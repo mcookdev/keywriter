@@ -144,3 +144,38 @@ pub fn read_preset_text(path: &Path) -> io::Result<String> {
     let text = fs::read_to_string(path)?;
     Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).replace("\r\n", "\n"))
 }
+
+/// `"bird => Wildlife > Bird"` -> `("bird", Some(["Wildlife", "Bird"]))`; `"bird"` -> `("bird", None)`.
+/// `line` is trimmed, not blank and not a comment. The classifier (`siglip::read_labels`) and
+/// the editor (`check_preset_text`) both read lines with this.
+pub fn parse_label_line(line: &str) -> Result<(&str, Option<Vec<String>>), String> {
+    let Some((label, keyword)) = line.split_once("=>") else {
+        return Ok((line, None));
+    };
+    let label = label.trim();
+    if label.is_empty() {
+        return Err(format!("no label before \"=>\" in \"{line}\""));
+    }
+    let parts: Vec<String> = keyword.split('>').map(|p| p.trim().to_string()).collect();
+    if parts.iter().any(|p| p.is_empty()) {
+        return Err(format!("empty keyword name after \"=>\" in \"{line}\" (expected e.g. \"Wildlife > Bird\")"));
+    }
+    Ok((label, Some(parts)))
+}
+
+/// The first problem in a preset's text, as the editor shows it ("Line 4: ..."), or None. Lines
+/// are read as `siglip::read_labels` reads them: trimmed, blank lines and `#` comments skipped.
+pub fn check_preset_text(text: &str) -> Option<String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut labels = 0;
+    for (index, line) in text.lines().map(str::trim).enumerate() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Err(e) = parse_label_line(line) {
+            return Some(format!("Line {}: {e}", index + 1));
+        }
+        labels += 1;
+    }
+    (labels == 0).then(|| "Add at least one keyword, one per line.".to_string())
+}

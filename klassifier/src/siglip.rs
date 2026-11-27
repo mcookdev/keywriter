@@ -20,6 +20,7 @@ use ort::value::TensorRef;
 use tokenizers::{PaddingParams, PaddingStrategy, Tokenizer, TruncationParams};
 
 use crate::accel;
+use crate::presets;
 
 /// Model input size (preprocessor_config.json).
 pub const IMAGE_SIZE: u32 = 224;
@@ -248,7 +249,7 @@ pub fn read_labels(paths: &[PathBuf]) -> Result<LabelSet> {
                 continue;
             }
             let at = || format!("{}:{}", path.display(), index + 1);
-            let (label, keyword) = parse_label_line(line).with_context(at)?;
+            let (label, keyword) = presets::parse_label_line(line).map_err(|e| anyhow!(e)).with_context(at)?;
             let key = prompt(label);
             if let Some(i) = seen.iter().position(|k| *k == key) {
                 let first = &set.labels[i];
@@ -274,21 +275,6 @@ pub fn read_labels(paths: &[PathBuf]) -> Result<LabelSet> {
         paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
     );
     Ok(set)
-}
-
-/// `"bird => Wildlife > Bird"` -> `("bird", Some(["Wildlife", "Bird"]))`; `"bird"` -> `("bird", None)`.
-fn parse_label_line(line: &str) -> Result<(&str, Option<Vec<String>>)> {
-    let Some((label, keyword)) = line.split_once("=>") else {
-        return Ok((line, None));
-    };
-    let label = label.trim();
-    ensure!(!label.is_empty(), "no label before \"=>\" in \"{line}\"");
-    let parts: Vec<String> = keyword.split('>').map(|p| p.trim().to_string()).collect();
-    ensure!(
-        parts.iter().all(|p| !p.is_empty()),
-        "empty keyword name after \"=>\" in \"{line}\" (expected e.g. \"Wildlife > Bird\")"
-    );
-    Ok((label, Some(parts)))
 }
 
 /// The text the model sees for a label. SigLIP was trained on lowercased text with
