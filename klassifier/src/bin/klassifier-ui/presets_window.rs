@@ -44,6 +44,8 @@ struct State {
     selected: usize,
     /// The selected preset is new and not on disk yet (always the last one).
     draft: bool,
+    /// The selected preset's file couldn't be read, so it mustn't be saved over.
+    locked: bool,
     /// Waiting for the answer to "Save your changes?".
     pending: Option<Pending>,
     renamed: Vec<(String, String)>,
@@ -58,19 +60,24 @@ fn set_rows(state: &State) {
     state.rows.set_vec(rows.collect::<Vec<_>>());
 }
 
-/// Shows `index` (clamped): its row selected, its saved text in the editor.
+/// Shows `index` (clamped): its row selected, its saved text in the editor. A name being typed
+/// for the previous selection is dropped.
 fn show(ui: &PresetsWindow, state: &mut State, index: usize) {
+    ui.invoke_cancel_rename();
     state.selected = index.min(state.presets.len().saturating_sub(1));
     ui.set_selected(state.selected as i32);
     ui.set_draft(state.draft);
+    state.locked = false;
     let text = match state.presets.get(state.selected) {
         Some(_) if state.draft => String::new(),
         Some(preset) => presets::read_preset_text(&preset.path).unwrap_or_else(|e| {
-            ui.set_error(format!("Can't read {}: {e}", preset.path.display()).into());
+            ui.set_error(format!("Can't read {} ({e}), so it's shown read-only.", preset.name).into());
+            state.locked = true;
             String::new()
         }),
         None => String::new(),
     };
+    ui.set_locked(state.locked);
     ui.set_original_text(text.as_str().into());
     ui.set_edit_text(text.into());
 }
@@ -98,10 +105,10 @@ fn relist(ui: &PresetsWindow, state: &mut State, select: Option<&str>, reload: b
 fn save(ui: &PresetsWindow, state: &mut State) -> bool {
     let Some(preset) = state.presets.get(state.selected).cloned() else { return false };
     let text = ui.get_edit_text().to_string();
-    if preset.builtin || presets::check_preset_text(&text).is_some() {
+    if preset.builtin || state.locked || presets::check_preset_text(&text).is_some() {
         return false;
     }
-    match presets::save_preset(&state.user_dir, &preset.name, &text) {
+    match presets::save_preset(&state.user_dir, &preset.name, &text, state.draft) {
         Ok(_) => {
             ui.set_error(SharedString::default());
             // The editor keeps its text (and cursor); it's now what's saved.
@@ -197,6 +204,7 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
         presets: Vec::new(),
         selected: 0,
         draft: false,
+        locked: false,
         pending: None,
         renamed: Vec::new(),
         rows,
@@ -252,6 +260,8 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
     let (weak, s) = (ui.as_weak(), shared.clone());
     ui.on_save(move || {
         if let Some(ui) = weak.upgrade() {
+            // A new name still being typed is part of what's saved.
+            ui.invoke_finish_rename();
             save(&ui, &mut s.borrow_mut());
         }
     });
@@ -292,13 +302,19 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
             _ => Answer::Cancel,
         };
         let Some(pending) = s.borrow_mut().pending.take() else { return };
+        if answer == Answer::Save {
+            ui.invoke_finish_rename();
+        }
+        let before = s.borrow().presets.clone();
         let saved = answer == Answer::Save && save(&ui, &mut s.borrow_mut());
         if answer == Answer::Discard {
             let mut state = s.borrow_mut();
             drop_draft(&ui, &mut state);
             ui.set_edit_text(ui.get_original_text());
         }
-        if let Some(pending) = presets::after_answer(pending, Some(answer), true, saved) {
+        // Saving or dropping a new preset reorders the list: select the preset that was clicked.
+        let pending = presets::retarget(pending, &before, &s.borrow().presets);
+        if let Some(pending) = pending.and_then(|p| presets::after_answer(p, Some(answer), true, saved)) {
             run(&ui, &s, pending);
         }
     });

@@ -79,6 +79,8 @@ export component PresetsWindow inherits Window {
     in property <string> original-text;
     // The selected preset is new, not saved yet.
     in property <bool> draft;
+    // The selected preset's file couldn't be read: shown read-only, so a save can't replace it.
+    in property <bool> locked;
     in property <string> mono-font;
     // The last file operation that failed, or "".
     in property <string> error;
@@ -99,8 +101,9 @@ export component PresetsWindow inherits Window {
     callback done();
 
     property <PresetRow> current: root.presets[root.selected];
-    out property <bool> dirty: !root.current.builtin && (root.draft || root.edit-text != root.original-text);
-    out property <string> problem: root.current.builtin ? "" : root.problem-with(root.edit-text);
+    property <bool> editable: !root.current.builtin && !root.locked;
+    out property <bool> dirty: root.editable && (root.draft || root.edit-text != root.original-text);
+    out property <string> problem: !root.editable ? "" : root.problem-with(root.edit-text);
     property <bool> can-save: root.dirty && root.problem == "";
     property <bool> renaming;
 
@@ -116,8 +119,16 @@ export component PresetsWindow inherits Window {
         name-edit.focus();
         name-edit.select-all();
     }
-    function finish-rename() {
-        if (root.name-problem(name-edit.text) == "") {
+    public function cancel-rename() {
+        if (root.renaming) {
+            root.renaming = false;
+            // Out of the hidden name box, so keys don't go to it.
+            editor.focus();
+        }
+    }
+    // Commits the name being typed, if it can be used.
+    public function finish-rename() {
+        if (root.renaming && root.name-problem(name-edit.text) == "") {
             root.renaming = false;
             if (name-edit.text != root.current.name) {
                 root.rename(name-edit.text);
@@ -251,6 +262,12 @@ export component PresetsWindow inherits Window {
                             accepted => {
                                 root.finish-rename();
                             }
+                            // Clicking away (into the text, say) keeps the new name.
+                            changed has-focus => {
+                                if (!self.has-focus) {
+                                    root.finish-rename();
+                                }
+                            }
                         }
                         if root.renaming: Text {
                             text: root.name-problem(name-edit.text);
@@ -276,12 +293,12 @@ export component PresetsWindow inherits Window {
                     }
                     Rectangle {
                         vertical-stretch: 1;
-                        opacity: root.current.builtin ? 0.7 : 1.0;
+                        opacity: root.editable ? 1.0 : 0.7;
                         editor := TextEdit {
                             width: 100%;
                             height: 100%;
                             text <=> root.edit-text;
-                            read-only: root.current.builtin;
+                            read-only: !root.editable;
                             wrap: no-wrap;
                             font-family: root.mono-font;
                             font-size: 12px;
@@ -309,14 +326,14 @@ export component PresetsWindow inherits Window {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                if !root.current.builtin: Button {
+                if root.editable: Button {
                     text: "Revert";
                     enabled: root.dirty && !root.draft;
                     clicked => {
                         root.revert();
                     }
                 }
-                if !root.current.builtin: Button {
+                if root.editable: Button {
                     text: "Save";
                     enabled: root.can-save;
                     clicked => {

@@ -214,8 +214,9 @@ pub fn name_problem(name: &str, presets: &[Preset], current: Option<&str>) -> Op
 
 /// Saves `text` as the user preset `name` in `user_dir` (creating the folder), with "\n" line
 /// ends and a final "\n". Written to ".<name>.saving" first and renamed over the preset, so a
-/// failed save leaves the old file as it was.
-pub fn save_preset(user_dir: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
+/// failed save leaves the old file as it was. `new`: a preset not on disk yet, which never
+/// replaces a file already there (AlreadyExists).
+pub fn save_preset(user_dir: &Path, name: &str, text: &str, new: bool) -> io::Result<PathBuf> {
     let mut body = text.replace("\r\n", "\n");
     if !body.ends_with('\n') {
         body.push('\n');
@@ -223,6 +224,9 @@ pub fn save_preset(user_dir: &Path, name: &str, text: &str) -> io::Result<PathBu
     fs::create_dir_all(user_dir)?;
     let temp = user_dir.join(format!(".{name}.saving"));
     let path = user_dir.join(format!("{name}.txt"));
+    if new && path.exists() {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} already exists", path.display())));
+    }
     fs::write(&temp, body)?;
     fs::rename(&temp, &path).inspect_err(|_| {
         let _ = fs::remove_file(&temp);
@@ -282,4 +286,16 @@ pub fn after_answer(pending: Pending, answer: Option<Answer>, dirty: bool, saved
         (true, Some(Answer::Cancel) | None) => false,
     };
     go.then_some(pending)
+}
+
+/// `pending` once the list has changed from `before` to `after` (a save sorts a new preset into
+/// place): a Select points at the same preset by name, or is dropped (None) if it's gone.
+pub fn retarget(pending: Pending, before: &[Preset], after: &[Preset]) -> Option<Pending> {
+    match pending {
+        Pending::Select(index) => {
+            let name = &before.get(index)?.name;
+            after.iter().position(|p| p.name == *name).map(Pending::Select)
+        }
+        other => Some(other),
+    }
 }

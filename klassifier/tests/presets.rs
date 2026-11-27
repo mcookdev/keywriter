@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use klassifier::presets::{
     after_answer, check_preset_text, current_name, delete_preset, duplicate_preset, free_name, list_presets,
-    name_problem, read_preset_text, rename_preset, save_preset, Answer, Pending, Preset,
+    name_problem, read_preset_text, rename_preset, retarget, save_preset, Answer, Pending, Preset,
 };
 
 fn write_files(dir: &Path, names: &[&str]) {
@@ -210,10 +210,10 @@ fn name_rules() {
 #[test]
 fn saves_atomically_and_lists_the_result() {
     let (_root, builtin, user) = folders();
-    let path = save_preset(&user, "Shore", "dog\ncat").unwrap();
+    let path = save_preset(&user, "Shore", "dog\ncat", true).unwrap();
     assert_eq!(path, user.join("Shore.txt"));
     assert_eq!(fs::read_to_string(&path).unwrap(), "dog\ncat\n");
-    save_preset(&user, "Shore", "sea\n").unwrap();
+    save_preset(&user, "Shore", "sea\n", false).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "sea\n");
     let left: Vec<_> = fs::read_dir(&user).unwrap().flatten().map(|e| e.file_name()).collect();
     assert_eq!(left, [std::ffi::OsString::from("Shore.txt")]);
@@ -223,10 +223,10 @@ fn saves_atomically_and_lists_the_result() {
 #[test]
 fn save_failure_keeps_the_old_file() {
     let (_root, _, user) = folders();
-    save_preset(&user, "Shore", "old\n").unwrap();
+    save_preset(&user, "Shore", "old\n", true).unwrap();
     // A folder where the temp file goes: the save can't write it.
     fs::create_dir(user.join(".Shore.saving")).unwrap();
-    assert!(save_preset(&user, "Shore", "new\n").is_err());
+    assert!(save_preset(&user, "Shore", "new\n", false).is_err());
     assert_eq!(fs::read_to_string(user.join("Shore.txt")).unwrap(), "old\n");
 }
 
@@ -258,4 +258,35 @@ fn pending_actions_wait_for_unsaved_answer() {
     assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, false), None, "the save failed");
     assert_eq!(after_answer(Pending::Close, Some(Answer::Save), true, true), Some(Pending::Close));
     assert_eq!(after_answer(Pending::Duplicate, Some(Answer::Cancel), true, true), None);
+}
+
+#[test]
+fn saving_a_new_preset_never_replaces_a_file() {
+    let (_root, _, user) = folders();
+    fs::create_dir_all(&user).unwrap();
+    fs::write(user.join("Shore.txt"), "theirs\n").unwrap();
+    let err = save_preset(&user, "Shore", "mine\n", true).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+    assert_eq!(fs::read_to_string(user.join("Shore.txt")).unwrap(), "theirs\n");
+    assert!(!user.join(".Shore.saving").exists());
+}
+
+#[test]
+fn retarget_follows_the_clicked_preset_after_a_relist() {
+    // A new preset "Backstage" was last; saving it sorts it before "Roller Derby".
+    let before =
+        [preset("General", true), preset("Nature", true), preset("Roller Derby", false), preset("Backstage", false)];
+    let after =
+        [preset("General", true), preset("Nature", true), preset("Backstage", false), preset("Roller Derby", false)];
+    assert_eq!(retarget(Pending::Select(2), &before, &after), Some(Pending::Select(3)));
+    assert_eq!(retarget(Pending::Select(0), &before, &after), Some(Pending::Select(0)));
+    assert_eq!(retarget(Pending::New, &before, &after), Some(Pending::New));
+    assert_eq!(retarget(Pending::Close, &before, &after), Some(Pending::Close));
+    // The clicked preset is gone (a discarded draft): nothing to select.
+    assert_eq!(
+        retarget(Pending::Select(3), &before, &after[..3]),
+        Some(Pending::Select(2)),
+        "Backstage is still there"
+    );
+    assert_eq!(retarget(Pending::Select(2), &before, &after[..3]), None, "Roller Derby is gone");
 }
