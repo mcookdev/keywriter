@@ -7,7 +7,8 @@
 //!
 //! Only `std`: `klassifier-ui` compiles this file in directly, as it does `ui_model.rs`.
 
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 /// The preset listed first, and chosen when the remembered one is gone.
@@ -103,4 +104,37 @@ pub fn current_name(remembered: Option<&str>, renamed: &[(String, String)], pres
         }
     }
     presets.iter().any(|p| p.name == name).then_some(name)
+}
+
+/// `base` if no preset has that name (ignoring case), else the first free "base 2", "base 3", ...
+pub fn free_name(base: &str, presets: &[Preset]) -> String {
+    let taken = |name: &str| presets.iter().any(|p| same_name(&p.name, name));
+    (1..)
+        .map(|n| if n == 1 { base.to_string() } else { format!("{base} {n}") })
+        .find(|name| !taken(name))
+        .expect("a free name")
+}
+
+/// Copies `source` (built-in or not) to a new user preset "<name> copy" (or "copy 2", ...) in
+/// `user_dir`, creating the folder. Never overwrites a file.
+pub fn duplicate_preset(source: &Preset, user_dir: &Path, presets: &[Preset]) -> io::Result<Preset> {
+    let text = fs::read(&source.path)?;
+    let name = free_name(&format!("{} copy", source.name), presets);
+    fs::create_dir_all(user_dir)?;
+    let path = user_dir.join(format!("{name}.txt"));
+    let mut file = OpenOptions::new().write(true).create_new(true).open(&path)?;
+    if let Err(e) = file.write_all(&text) {
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(e);
+    }
+    Ok(Preset { name, path, builtin: false })
+}
+
+/// Deletes a user preset's file. Built-in presets can't be deleted.
+pub fn delete_preset(preset: &Preset) -> io::Result<()> {
+    if preset.builtin {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "built-in presets can't be deleted"));
+    }
+    fs::remove_file(&preset.path)
 }

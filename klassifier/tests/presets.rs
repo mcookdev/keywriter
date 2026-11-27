@@ -1,9 +1,10 @@
 //! Keyword presets: listing, names, validation and the file operations behind Manage Presets.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
-use klassifier::presets::{current_name, list_presets, Preset};
+use klassifier::presets::{current_name, delete_preset, duplicate_preset, free_name, list_presets, Preset};
 
 fn write_files(dir: &Path, names: &[&str]) {
     fs::create_dir_all(dir).unwrap();
@@ -88,4 +89,51 @@ fn current_name_follows_renames() {
     assert_eq!(current_name(None, &r, &presets), None);
     let chain = vec![("a".to_string(), "b".to_string()), ("b".to_string(), "Beach".to_string())];
     assert_eq!(current_name(Some("a"), &chain, &presets).as_deref(), Some("Beach"));
+}
+
+#[test]
+fn free_names_count_up_ignoring_case() {
+    let p = [preset("Untitled", false), preset("untitled 2", false)];
+    assert_eq!(free_name("Untitled", &p), "Untitled 3");
+    assert_eq!(free_name("Beach", &p), "Beach");
+}
+
+#[test]
+fn duplicates_into_the_user_folder() {
+    let (_root, builtin, user) = folders();
+    fs::create_dir_all(&builtin).unwrap();
+    fs::write(builtin.join("General.txt"), "a\nb\n").unwrap();
+    let listing = list_presets(&builtin, &user).presets;
+    let general = listing[0].clone();
+    let copy = duplicate_preset(&general, &user, &listing).unwrap();
+    assert_eq!((copy.name.as_str(), copy.builtin), ("General copy", false));
+    assert_eq!(copy.path, user.join("General copy.txt"));
+    assert_eq!(fs::read_to_string(user.join("General copy.txt")).unwrap(), "a\nb\n");
+    let again = duplicate_preset(&general, &user, &list_presets(&builtin, &user).presets).unwrap();
+    assert_eq!(again.name, "General copy 2");
+    assert_eq!(fs::read_to_string(builtin.join("General.txt")).unwrap(), "a\nb\n");
+}
+
+#[test]
+fn deletes_only_user_presets() {
+    let (_root, builtin, user) = folders();
+    write_files(&builtin, &["General.txt"]);
+    write_files(&user, &["Beach.txt"]);
+    let listing = list_presets(&builtin, &user).presets;
+    assert_eq!(delete_preset(&listing[0]).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    assert!(builtin.join("General.txt").exists());
+    delete_preset(&listing[1]).unwrap();
+    assert!(!user.join("Beach.txt").exists());
+}
+
+#[test]
+fn file_ops_fail_cleanly() {
+    let (root, builtin, _) = folders();
+    write_files(&builtin, &["General.txt"]);
+    // The user folder's path is a regular file: nothing can be created in it.
+    let user = root.path().join("not-a-folder");
+    fs::write(&user, "x").unwrap();
+    let listing = list_presets(&builtin, &user).presets;
+    assert!(duplicate_preset(&listing[0], &user, &listing).is_err());
+    assert_eq!(fs::read_to_string(&user).unwrap(), "x");
 }
