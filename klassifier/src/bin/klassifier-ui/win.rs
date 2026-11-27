@@ -36,6 +36,8 @@ pub enum Fit {
     Large,
     /// A dialog that sizes itself: this many logical pixels, whatever was saved.
     Fixed(f32, f32),
+    /// Resizable: `size` logical pixels over Lightroom, or as the user left it (at least `min`).
+    Sized { size: (f32, f32), min: (f32, f32) },
 }
 
 /// Moves `window` back into its monitor's work area after it grew. `place` clamps with the
@@ -67,6 +69,7 @@ pub fn place<T: slint::ComponentHandle + 'static>(ui: &T, saved: Option<Geometry
                 let (w, h) = px((w, h), scale);
                 (restore_window(Rect { w, h, ..saved.rect }, work, (w, h)), false)
             }
+            Fit::Sized { min, .. } => (restore_window(saved.rect, work, px(min, scale)), saved.maximized),
         })
     });
     let placed = restored.or_else(|| {
@@ -74,10 +77,11 @@ pub fn place<T: slint::ComponentHandle + 'static>(ui: &T, saved: Option<Geometry
         Some(match fit {
             Fit::Large => (place_window(target, work, px(MIN_SIZE, scale)), false),
             Fit::Fixed(w, h) => (center_window(target, work, px((w, h), scale)), false),
+            Fit::Sized { size, .. } => (center_window(target, work, px(size, scale)), false),
         })
     });
     if let Some((r, maximized)) = placed {
-        if let Fit::Large = fit {
+        if let Fit::Large | Fit::Sized { .. } = fit {
             window.set_size(slint::PhysicalSize::new(r.w as u32, r.h as u32));
         }
         window.set_position(slint::PhysicalPosition::new(r.x, r.y));

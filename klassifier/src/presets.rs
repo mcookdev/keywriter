@@ -138,3 +138,9 @@ pub fn delete_preset(preset: &Preset) -> io::Result<()> {
     }
     fs::remove_file(&preset.path)
 }
+
+/// A preset file's text for the editor: any BOM removed, "\r\n" as "\n".
+pub fn read_preset_text(path: &Path) -> io::Result<String> {
+    let text = fs::read_to_string(path)?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).replace("\r\n", "\n"))
+}

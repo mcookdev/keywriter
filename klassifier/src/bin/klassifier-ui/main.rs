@@ -5,6 +5,7 @@
 #![windows_subsystem = "windows"]
 
 mod grid;
+mod presets_window;
 mod thumbs;
 // Compiled in directly rather than through the `klassifier` lib: linking the lib pulls the
 // classifier's dependencies (rawler, ONNX Runtime, tokenizers) into this exe on MinGW.
@@ -34,12 +35,14 @@ use ui_model::{
 use win::Fit;
 
 const USAGE: &str = "\
-Usage: klassifier-ui --options --in <file>
+Usage: klassifier-ui --options --in <file> [--manage] [--screenshot <png>]
        klassifier-ui --review --in <file>
        klassifier-ui --report --in <file>
        klassifier-ui --demo <folder> [--count <n>] [--select <n>] [--screenshot <png>]
 
   --options --in <file> Ask for the Classify Photos options set out in <file>
+  --manage              With --options: open Manage Presets at once (with --screenshot,
+                        render Manage Presets instead of the options dialog)
   --review --in <file>  Review the photos in <file> (written by the plugin)
   --report --in <file>  Show the report in <file> (written by the plugin)
   --demo <folder>       Review the JPEGs in <folder> with made-up labels (for development);
@@ -63,6 +66,8 @@ struct Args {
     /// The photo selected first, from 0.
     select: usize,
     screenshot: Option<PathBuf>,
+    /// Open Manage Presets at once (with --options).
+    manage: bool,
 }
 
 enum Input {
@@ -85,11 +90,12 @@ fn main() -> ExitCode {
 fn parse_args() -> Result<Args> {
     let (mut options, mut review, mut report) = (false, false, false);
     let (mut file, mut demo, mut count, mut screenshot) = (None, None, None, None);
-    let mut select = 0;
+    let (mut select, mut manage) = (0, false);
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
         match arg.to_str() {
             Some("--options") => options = true,
+            Some("--manage") => manage = true,
             Some("--review") => review = true,
             Some("--report") => report = true,
             Some("--in") => file = Some(PathBuf::from(it.next().context("--in needs a file")?)),
@@ -121,7 +127,10 @@ fn parse_args() -> Result<Args> {
         (false, false, false, None, Some(dir)) => Input::Demo(dir, count.unwrap_or(0)),
         _ => bail!("give --options, --review or --report with --in <file>, or --demo <folder>\n\n{USAGE}"),
     };
-    Ok(Args { input, select, screenshot })
+    if manage && !matches!(input, Input::Options(_)) {
+        bail!("--manage goes with --options\n\n{USAGE}");
+    }
+    Ok(Args { input, select, screenshot, manage })
 }
 
 fn read(file: &Path) -> Result<String> {
@@ -138,7 +147,7 @@ fn run() -> Result<()> {
         Input::Options(file) => {
             let options =
                 ui_model::parse_options(&read(file)?).with_context(|| format!("cannot read {}", file.display()))?;
-            return show_options(options, args.screenshot.as_deref());
+            return show_options(options, args.screenshot.as_deref(), args.manage);
         }
         Input::Report(file) => {
             let report =
@@ -555,14 +564,27 @@ fn demo_input(dir: &Path, count: usize) -> Result<ReviewInput> {
 }
 
 /// Asks for the options until the user classifies or cancels (or saves a picture of the
-/// dialog to `screenshot`).
-fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()> {
+/// dialog to `screenshot`, or of Manage Presets with `manage`). `manage`: open Manage Presets
+/// at once.
+fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool) -> Result<()> {
     type Closed = (Outcome, Option<OptionsChoice>, Option<Geometry>);
     let closed: Rc<RefCell<Closed>> = Rc::new(RefCell::new((Outcome::Cancel, None, None)));
     // The sets in the menu, listed again each time it opens (the user may have added some).
     let sets: Rc<RefCell<Vec<presets::Preset>>> = Rc::default();
     // User presets renamed so far (old name, new name), to follow the remembered one.
     let renamed: Rc<RefCell<Vec<(String, String)>>> = Rc::default();
+    // Where Manage Presets was last closed, and the open one (kept alive while shown).
+    let presets_geometry: Rc<StdCell<Option<Geometry>>> = Rc::new(StdCell::new(input.presets_window));
+    let manager: Rc<RefCell<Option<PresetsWindow>>> = Rc::default();
+    if let (Some(png), true) = (screenshot_png, manage) {
+        let manage_input = presets_window::ManageInput {
+            builtin_dir: input.builtin_dir.clone(),
+            user_dir: input.user_dir.clone(),
+            select: input.label_set.clone(),
+            window: None,
+        };
+        return screenshot(png, || presets_window::build(manage_input, |_| {}), |_| (720, 480), |_| {});
+    }
     let make = || -> Result<OptionsWindow> {
         let ui = OptionsWindow::new()?;
         let model = Rc::new(VecModel::<SharedString>::default());
@@ -583,12 +605,43 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
                 *sets.borrow_mut() = listed;
             }
         };
+        let refresh = Rc::new(refresh);
         refresh(input.label_set.clone());
-        let (weak, s) = (ui.as_weak(), sets.clone());
+        let (weak, s, f) = (ui.as_weak(), sets.clone(), refresh.clone());
         ui.on_refresh_sets(move || {
             let Some(ui) = weak.upgrade() else { return };
             let current = s.borrow().get(ui.get_set_index().max(0) as usize).map(|e| e.name.clone());
-            refresh(current);
+            f(current);
+        });
+        let (weak, s, r, g, m) =
+            (ui.as_weak(), sets.clone(), renamed.clone(), presets_geometry.clone(), manager.clone());
+        let (builtin, user) = (input.builtin_dir.clone(), input.user_dir.clone());
+        ui.on_manage(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let select = s.borrow().get(ui.get_set_index().max(0) as usize).map(|e| e.name.clone());
+            let manage_input = presets_window::ManageInput {
+                builtin_dir: builtin.clone(),
+                user_dir: user.clone(),
+                select,
+                window: g.get(),
+            };
+            let (weak, r, g, f) = (ui.as_weak(), r.clone(), g.clone(), refresh.clone());
+            let on_close = move |closed: presets_window::ManageClosed| {
+                r.borrow_mut().extend(closed.renamed);
+                g.set(closed.window.or(g.get()));
+                // The menu follows the preset last selected in Manage Presets.
+                f(closed.selected);
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_blocked(false);
+                }
+            };
+            match presets_window::open(manage_input, on_close) {
+                Ok(window) => {
+                    ui.set_blocked(true);
+                    *m.borrow_mut() = Some(window);
+                }
+                Err(e) => eprintln!("cannot open Manage Presets: {e:#}"),
+            }
         });
         let user_dir = input.user_dir.clone();
         ui.on_open_folder(move || {
@@ -630,6 +683,10 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
         let (weak, c) = (ui.as_weak(), closed.clone());
         ui.window().on_close_requested(move || {
             if let Some(ui) = weak.upgrade() {
+                // Manage Presets is open over it: close that first.
+                if ui.get_blocked() {
+                    return CloseRequestResponse::KeepWindowShown;
+                }
                 *c.borrow_mut() = (Outcome::Cancel, None, win::geometry(ui.window()));
             }
             CloseRequestResponse::HideWindow
@@ -654,10 +711,25 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>) -> Result<()
     let (w, h) = natural(&ui);
     // Measured before the window is shown, text a little short: off centre by a few pixels.
     win::place(&ui, input.window, Fit::Fixed(w, h));
+    if manage {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.invoke_manage();
+            }
+        });
+    }
     ui.run()?;
     let (outcome, choice, window) = closed.borrow().clone();
     let remembered = presets::current_name(input.label_set.as_deref(), &renamed.borrow(), &sets.borrow());
-    ui_model::write_options_result(&mut io::stdout().lock(), outcome, choice.as_ref(), remembered.as_deref(), window)?;
+    ui_model::write_options_result(
+        &mut io::stdout().lock(),
+        outcome,
+        choice.as_ref(),
+        remembered.as_deref(),
+        window,
+        presets_geometry.get(),
+    )?;
     Ok(())
 }
 

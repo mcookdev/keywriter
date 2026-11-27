@@ -107,16 +107,17 @@ end
 -- window, as klassifier-ui's WINDOW line fields: "x<TAB>y<TAB>width<TAB>height<TAB>maximized".
 local WINDOW_FIELDS = '^%-?%d+\t%-?%d+\t%d+\t%d+\t[01]$'
 
--- Adds the WINDOW line for the window saved under `key` to `lines`, if there is one.
-function Exec.addSavedWindow(lines, key)
+-- Adds the WINDOW line (or `tag`, e.g. PRESETSWINDOW) for the window saved under `key` to
+-- `lines`, if there is one.
+function Exec.addSavedWindow(lines, key, tag)
 	local saved = LrPrefs.prefsForPlugin()[key]
-	if type(saved) == 'string' and saved:match(WINDOW_FIELDS) then lines[#lines + 1] = 'WINDOW\t' .. saved end
+	if type(saved) == 'string' and saved:match(WINDOW_FIELDS) then lines[#lines + 1] = (tag or 'WINDOW') .. '\t' .. saved end
 end
 
--- Saves where the window was closed (the WINDOW line in its `output`) under `key`.
-function Exec.saveWindow(output, key)
+-- Saves where the window was closed (the WINDOW line, or `tag`, in its `output`) under `key`.
+function Exec.saveWindow(output, key, tag)
 	for line in output:gmatch('[^\r\n]+') do
-		local fields = line:match('^WINDOW\t(.*)$')
+		local fields = line:match('^' .. (tag or 'WINDOW') .. '\t(.*)$')
 		if fields and fields:match(WINDOW_FIELDS) then LrPrefs.prefsForPlugin()[key] = fields end
 	end
 end

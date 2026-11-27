@@ -67,6 +67,7 @@
 //! ```text
 //! #klassifier-ui<TAB>options<TAB>2
 //! WINDOW<TAB>...               (optional, as for the review)
+//! PRESETSWINDOW<TAB>...        (optional: where Manage Presets was, fields as WINDOW)
 //! COUNT<TAB><photos to classify>
 //! WARN_ABOVE<TAB><n>           (optional: above n photos, warn that it takes a while)
 //! SETDIR<TAB>builtin<TAB><folder>   (the label sets that come with the plugin)
@@ -78,7 +79,8 @@
 //!
 //! The keyword presets are the `.txt` files in the two folders (`presets::list_presets`), listed
 //! again each time the menu opens. The dialog writes RESULT ok|cancel, and for ok the LABELSET
-//! (name) and LABELFILE (path) of the preset chosen, the HINTS and ONLYHINTS, plus a WINDOW line.
+//! (name) and LABELFILE (path) of the preset chosen, the HINTS and ONLYHINTS, plus a WINDOW line
+//! and, once Manage Presets has been open, a PRESETSWINDOW line.
 //! For cancel it writes LABELSET with the remembered preset's name after any renames (a user
 //! file renamed "<name> (mine)"), empty if it's gone, for the plugin to remember instead.
 //!
@@ -170,9 +172,14 @@ fn parse_window(fields: &[&str]) -> Option<Geometry> {
 }
 
 fn write_window(out: &mut impl Write, window: Option<Geometry>) -> io::Result<()> {
+    write_window_as(out, "WINDOW", window)
+}
+
+/// A window line tagged `tag` (WINDOW, or PRESETSWINDOW for Manage Presets).
+fn write_window_as(out: &mut impl Write, tag: &str, window: Option<Geometry>) -> io::Result<()> {
     match window {
         Some(Geometry { rect: Rect { x, y, w, h }, maximized }) => {
-            writeln!(out, "WINDOW\t{x}\t{y}\t{w}\t{h}\t{}", u8::from(maximized))
+            writeln!(out, "{tag}\t{x}\t{y}\t{w}\t{h}\t{}", u8::from(maximized))
         }
         None => Ok(()),
     }
@@ -512,6 +519,8 @@ pub struct OptionsInput {
     pub hints: String,
     pub only_hints: bool,
     pub window: Option<Geometry>,
+    /// Where Manage Presets was last closed.
+    pub presets_window: Option<Geometry>,
 }
 
 pub fn parse_options(text: &str) -> Result<OptionsInput> {
@@ -522,6 +531,7 @@ pub fn parse_options(text: &str) -> Result<OptionsInput> {
         let value = fields.get(1).copied().unwrap_or("");
         match fields[0] {
             "WINDOW" => input.window = parse_window(&fields[1..]),
+            "PRESETSWINDOW" => input.presets_window = parse_window(&fields[1..]),
             "COUNT" => count = Some(number(value, "the photo count", n)?),
             "WARN_ABOVE" => input.warn_above = number(value, "WARN_ABOVE", n)?,
             "SETDIR" => {
@@ -586,6 +596,7 @@ pub fn write_options_result(
     choice: Option<&OptionsChoice>,
     remembered: Option<&str>,
     window: Option<Geometry>,
+    presets_window: Option<Geometry>,
 ) -> io::Result<()> {
     writeln!(out, "#klassifier-ui\t{}", env!("CARGO_PKG_VERSION"))?;
     writeln!(out, "RESULT\t{}", outcome.as_str())?;
@@ -599,6 +610,7 @@ pub fn write_options_result(
         writeln!(out, "ONLYHINTS\t{}", u8::from(choice.only_hints))?;
     }
     write_window(out, window)?;
+    write_window_as(out, "PRESETSWINDOW", presets_window)?;
     out.flush()
 }
 

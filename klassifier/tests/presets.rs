@@ -4,7 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use klassifier::presets::{current_name, delete_preset, duplicate_preset, free_name, list_presets, Preset};
+use klassifier::presets::{
+    current_name, delete_preset, duplicate_preset, free_name, list_presets, read_preset_text, Preset,
+};
 
 fn write_files(dir: &Path, names: &[&str]) {
     fs::create_dir_all(dir).unwrap();
@@ -136,4 +138,13 @@ fn file_ops_fail_cleanly() {
     let listing = list_presets(&builtin, &user).presets;
     assert!(duplicate_preset(&listing[0], &user, &listing).is_err());
     assert_eq!(fs::read_to_string(&user).unwrap(), "x");
+}
+
+#[test]
+fn preset_text_reads_bom_and_crlf() {
+    let (_root, _, user) = folders();
+    fs::create_dir_all(&user).unwrap();
+    let file = user.join("Notepad.txt");
+    fs::write(&file, "\u{feff}dog\r\ncat\r\n").unwrap();
+    assert_eq!(read_preset_text(&file).unwrap(), "dog\ncat\n");
 }

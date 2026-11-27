@@ -415,21 +415,21 @@ fn writes_the_options_chosen() {
         only_hints: false,
     };
     let mut out = Vec::new();
-    write_options_result(&mut out, Outcome::Ok, Some(&choice), Some("Other"), None).unwrap();
+    write_options_result(&mut out, Outcome::Ok, Some(&choice), Some("Other"), None, None).unwrap();
     let text = String::from_utf8(out).unwrap();
     assert_eq!(
         &text.lines().collect::<Vec<_>>()[1..],
         ["RESULT\tok", "LABELSET\tFashion", "LABELFILE\t/sets/Fashion.txt", "HINTS\ta,\\nb", "ONLYHINTS\t0"]
     );
     let mut out = Vec::new();
-    write_options_result(&mut out, Outcome::Cancel, None, None, None).unwrap();
+    write_options_result(&mut out, Outcome::Cancel, None, None, None, None).unwrap();
     assert_eq!(&String::from_utf8(out).unwrap().lines().collect::<Vec<_>>()[1..], ["RESULT\tcancel", "LABELSET\t"]);
 }
 
 #[test]
 fn cancel_writes_the_remembered_preset() {
     let mut out = Vec::new();
-    write_options_result(&mut out, Outcome::Cancel, None, Some("General (mine)"), None).unwrap();
+    write_options_result(&mut out, Outcome::Cancel, None, Some("General (mine)"), None, None).unwrap();
     let text = String::from_utf8(out).unwrap();
     assert_eq!(&text.lines().collect::<Vec<_>>()[1..], ["RESULT\tcancel", "LABELSET\tGeneral (mine)"]);
 }
@@ -560,4 +560,24 @@ fn lightroom_gone_once_the_alive_file_goes_stale() {
     at(now + Duration::from_secs(60));
     assert!(!lightroom_gone(&file, now), "changed after now: the clock went back");
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn parses_presets_window() {
+    let header = "#klassifier-ui\toptions\t2\nCOUNT\t3\nSETDIR\tbuiltin\t/p\nSETDIR\tuser\t/u\n";
+    let input = parse_options(&format!("{header}PRESETSWINDOW\t10\t20\t720\t480\t0\n")).unwrap();
+    assert_eq!(input.presets_window.unwrap().rect, Rect { x: 10, y: 20, w: 720, h: 480 });
+    assert_eq!(input.window, None);
+    let input = parse_options(&format!("{header}PRESETSWINDOW\tbad\n")).unwrap();
+    assert_eq!(input.presets_window, None);
+}
+
+#[test]
+fn writes_presets_window() {
+    let geometry = |x| Some(Geometry { rect: Rect { x, y: 2, w: 720, h: 480 }, maximized: false });
+    let mut out = Vec::new();
+    write_options_result(&mut out, Outcome::Cancel, None, None, geometry(1), geometry(5)).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(text.contains("\nWINDOW\t1\t2\t720\t480\t0\n"), "{text}");
+    assert!(text.contains("\nPRESETSWINDOW\t5\t2\t720\t480\t0\n"), "{text}");
 }

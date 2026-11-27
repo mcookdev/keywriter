@@ -66,6 +66,7 @@ function Options.ask(context, photoCount)
 
 	local input = { '#klassifier-ui\toptions\t2' }
 	Exec.addSavedWindow(input, 'optionsWindow')
+	Exec.addSavedWindow(input, 'presetsWindow', 'PRESETSWINDOW')
 	input[#input + 1] = 'COUNT\t' .. photoCount
 	input[#input + 1] = 'WARN_ABOVE\t' .. WARN_ABOVE
 	input[#input + 1] = 'SETDIR\tbuiltin\t' .. Exec.clean(builtinDir)
@@ -88,6 +89,7 @@ function Options.ask(context, photoCount)
 		return nil
 	end
 	Exec.saveWindow(output, 'optionsWindow')
+	Exec.saveWindow(output, 'presetsWindow', 'PRESETSWINDOW')
 
 	local result, chosen = nil, {}
 	for line in output:gmatch('[^\r\n]+') do
