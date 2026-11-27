@@ -1,0 +1,186 @@
+# Places and Travel: cities, architecture, streets, travel, and food and drink.
+#
+# One label per line; blank lines and lines starting with # are ignored.
+# Pick this preset in the Classify Photos dialog, alone or with hints.
+
+# ---- City and Street ----
+# Cityscapes
+City Skyline
+Skyscraper
+City at Night
+City Lights
+Aerial View of a City
+Rooftops
+River in a City
+Bridge
+Harbor
+Pier
+
+# Architecture
+Architecture
+Historic Building
+Modern Building
+Cathedral
+Church Interior
+Castle
+Palace
+Tower
+Monument
+Statue
+Fountain
+Museum
+Stained Glass
+Staircase
+Archway
+
+# Streets
+Street
+Alley
+Town Square
+Cobblestone Street
+Crosswalk
+Sidewalk Cafe
+Market
+Shop Window
+Storefront
+Neon Sign
+Graffiti
+Street Art
+
+# People on the street
+Pedestrians
+Crowd
+Street Performer
+Protest
+Parade
+Tourists
+Pigeons
+Seagull
+Person Walking
+Person Sitting on a Bench
+
+# Getting around
+Traffic
+Car
+Taxi
+Bus
+Train
+Subway
+Train Station
+Bicycle
+Boat
+
+# Look
+Reflection
+Silhouette
+Shadows
+Black and White
+Long Exposure
+
+# ---- Travel ----
+# Landmarks and sights
+Famous Landmark
+Ruins
+Ancient Stone Monument
+Art Gallery
+Old Town
+Village
+Countryside
+Vineyard
+
+# Places to stay and eat
+Hotel
+Hotel Room
+Resort Pool
+Restaurant
+Street Market
+Souvenir Shop
+
+# Getting there
+Airplane
+View from an Airplane Window
+Airport
+Cruise Ship
+On the Deck of a Ship
+Ferry
+Rental Car
+Road Trip
+Map
+
+# Beach and outdoors
+Tropical Beach
+Palm Trees
+Snorkeling
+Boat Tour
+Helicopter Tour
+Hiking
+Scenic Viewpoint
+Mountains
+Waterfall
+Sunset
+
+# Doing things
+Guided Tour
+Selfie at a Landmark
+Group of Travelers
+Theme Park
+Roller Coaster
+Show or Performance
+Local Food
+
+# ---- Food and Drink ----
+# Meals
+Breakfast
+Brunch
+Lunch
+Dinner
+Picnic
+Barbecue
+Family Dinner
+Restaurant Meal
+Fast Food
+Street Food
+
+# Dishes
+Pizza
+Burger
+Sandwich
+Pasta
+Salad
+Soup
+Sushi
+Steak
+Seafood
+Tacos
+Fruit
+Vegetables
+Bread
+
+# Sweets
+Cake
+Birthday Cake
+Cupcakes
+Cookies
+Ice Cream
+Dessert
+Chocolate
+Donuts
+Pie
+
+# Drinks
+Coffee
+Tea
+Wine
+Beer
+Cocktail
+Juice
+
+# Making it
+Cooking
+Baking
+Kitchen
+Grocery Store
+Farmers Market
+Food on a Plate
+Table Setting
+Menu

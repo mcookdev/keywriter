@@ -315,3 +315,17 @@ fn the_menu_leaves_out_hidden_builtins_only() {
     // A user preset isn't hidden by a name in the file.
     assert_eq!(names(menu_presets(&presets, &["wedding party".to_string()])), ["General", "Wedding", "wedding party"]);
 }
+
+#[test]
+fn every_builtin_preset_is_valid() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Klassifier.lrplugin/label-sets");
+    let listing = list_presets(&dir, &dir.join("no-user-folder"));
+    assert_eq!(
+        names(&listing.presets),
+        ["General", "Cleanup", "Nature and Animals", "People and Events", "Places and Travel", "Sports"]
+    );
+    for preset in &listing.presets {
+        let text = read_preset_text(&preset.path).unwrap();
+        assert_eq!(check_preset_text(&text), None, "{}", preset.name);
+    }
+}

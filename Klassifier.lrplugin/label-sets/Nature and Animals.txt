@@ -1,4 +1,4 @@
-# Nature: wildlife, landscapes and close-ups.
+# Nature and Animals: wildlife, pets, landscapes, plants and weather.
 #
 # One label per line; blank lines and lines starting with # are ignored.
 # Pick this preset in the Classify Photos dialog, alone or with hints.
@@ -7,6 +7,7 @@
 # in Lightroom. Only the label is shown to the model. Labels without "=>"
 # become top-level keywords named as the label.
 
+# ---- Nature ----
 # Birds
 Bird => Wildlife > Bird
 Bird in Flight => Wildlife > Bird > In Flight
@@ -23,14 +24,14 @@ Parrot => Wildlife > Bird > Parrot
 Wildlife
 Deer => Wildlife > Deer
 Squirrel => Wildlife > Squirrel
-Rabbit => Wildlife > Rabbit
+Rabbit
 Fox => Wildlife > Fox
 Bear => Wildlife > Bear
 Horse => Farm Animals > Horse
 Cow => Farm Animals > Cow
 Goat => Farm Animals > Goat
 Sheep => Farm Animals > Sheep
-Lizard => Wildlife > Lizard
+Lizard
 Frog => Wildlife > Frog
 Snake => Wildlife > Snake
 
@@ -89,3 +90,40 @@ Storm
 Rainbow
 Fog
 Snow
+
+# ---- Pets ----
+# Dogs
+Dog
+Puppy
+Dog Playing Fetch
+Dog on a Walk
+Dog Sleeping
+Dog Portrait
+Dog at the Beach
+Dog in the Snow
+
+# Cats
+Cat
+Kitten
+Cat Sleeping
+Cat Portrait
+
+# Other pets
+Hamster
+Guinea Pig
+Bird in a Cage
+Fish Tank
+Turtle
+
+# With people
+Child with a Pet
+Person Petting a Dog
+Person Holding a Cat
+
+# Places and things
+Dog Bed
+Pet Toy
+Veterinarian
+Dog Park
+Backyard
+Couch

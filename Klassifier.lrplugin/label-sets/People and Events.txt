@@ -1,0 +1,249 @@
+# People and Events: family, weddings, portraits, events, performances and fashion.
+#
+# One label per line; blank lines and lines starting with # are ignored.
+# Pick this preset in the Classify Photos dialog, alone or with hints.
+
+# ---- Family ----
+# People
+Portrait
+Group Photo
+Couple
+Baby
+Toddler
+Child
+Teenager
+Grandparent
+Grandparent with Grandchild
+Parent with Child
+Siblings
+Cousins
+Selfie
+
+# Moments
+Hug
+Laughing
+Smiling
+Kiss
+Sleeping
+Playing
+Reading
+Eating
+Cooking
+
+# Celebrations
+Birthday Party
+Birthday Cake
+Blowing Out Candles
+Opening Presents
+Christmas
+Christmas Tree
+Thanksgiving Dinner
+Easter Egg Hunt
+Halloween Costume
+Wedding
+Anniversary
+Graduation
+Prom
+Baby Shower
+
+# School and activities
+First Day of School
+School Play
+Recital
+Concert
+Sports Game
+Swimming
+Dance Class
+
+# Outings
+Vacation
+Beach
+Theme Park
+Zoo
+Park
+Playground
+Camping
+Road Trip
+Swimming Pool
+Museum Visit
+
+# Home and pets
+Home
+Backyard
+Dog
+Cat
+
+# Mood
+Silly
+Angry
+Happy
+Sad
+
+# ---- Wedding ----
+# People
+Bride
+Groom
+Bride and Groom
+Bridesmaids
+Groomsmen
+Wedding Party
+Flower Girl
+Ring Bearer
+Parents of the Bride
+Wedding Guests
+Officiant
+
+# Getting ready
+Bride Getting Ready
+Wedding Dress
+Groom Getting Ready
+Putting on a Tie
+Hair and Makeup
+
+# Ceremony
+Wedding Ceremony
+Walking Down the Aisle
+Exchanging Rings
+First Kiss
+Church Wedding
+Outdoor Wedding
+
+# Reception
+Wedding Reception
+First Dance
+Dancing
+Toast
+Speech
+Cutting the Cake
+Wedding Cake
+Bouquet Toss
+Garter Toss
+Dinner Table
+DJ
+
+# Details
+Wedding Rings
+Bouquet
+Flowers
+Table Decorations
+Invitation
+Place Cards
+Venue
+
+# ---- Portraits ----
+# Kind
+Headshot
+Portrait of a Man
+Portrait of a Woman
+Portrait of a Child
+Baby Portrait
+Senior Portrait
+Couple Portrait
+Family Portrait
+Group Portrait
+Self Portrait
+Pet Portrait
+
+# Style
+Posed Portrait
+Candid Photo
+Studio Portrait
+Outdoor Portrait
+Environmental Portrait
+Black and White Portrait
+Silhouette
+Backlit Portrait
+Dramatic Lighting
+Soft Natural Light
+
+# Framing
+Close-Up of a Face
+Head and Shoulders
+Half Body
+Full Body
+Profile View
+Looking at the Camera
+Looking Away
+Eyes Closed
+
+# Expression
+Serious Expression
+
+# ---- Events and Performances ----
+# Performances
+Band Playing
+Singer
+Musician
+Orchestra
+Choir
+Theater Play
+Musical
+Dance Performance
+Ballet
+Circus
+Acrobat
+Juggler
+Clown
+Magician
+Comedian
+Stage
+Spotlight
+Curtain Call
+
+# Crowd and audience
+Audience
+Crowd
+Applause
+Front Row
+
+# Formal events
+Gala
+Banquet
+Award Ceremony
+Speaker at a Podium
+Presentation
+Conference
+Formal Dinner
+Red Carpet
+
+# Parties and fairs
+Party
+Festival
+Fair
+Carnival Ride
+Parade
+Fireworks
+Costume Party
+
+# ---- Fashion ----
+# Show
+Fashion Show
+Runway
+Fashion Model
+Catwalk
+Designer
+Photographer
+
+# Backstage
+Backstage
+Makeup
+Makeup Artist
+Hair Styling
+Hairdresser
+Nail Salon
+Dressing Room
+Mirror
+Getting Dressed
+
+# Clothing and details
+Dress
+Gown
+Suit
+Shoes
+Jewelry
+Handbag
+Hat
+Fabric
+
+# Shots
+Close-Up

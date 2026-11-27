@@ -307,26 +307,17 @@ nothing closer. The fix is to add a label that describes it.
   replaced with each plugin update. To ship a new built-in preset, add a file
   there and run `make deploy`. The plugin comes with:
   - **General** (the default): a bit of everything.
-  - **Nature**: birds and other wildlife, sea life, insects, flowers,
-    landscapes (volcanoes, lava, coast, waterfalls) and weather.
-  - **City and Street**: skylines, architecture, churches, streets,
-    markets, people on the street and transport.
-  - **Family**: kids and family members, hugs and other moments,
-    birthdays, holidays and other celebrations, school events, outings and
-    pets.
-  - **Fashion**: runway shows, backstage hair and makeup, and clothing.
-  - **Travel**: landmarks, hotels and restaurants, planes, ships and
-    trains, beaches and tours.
-  - **Wedding**: the wedding party, getting ready, ceremony, reception
-    moments (first dance, cutting the cake, bouquet toss) and details.
-  - **Events and Performances**: concerts, theater and musicals, circus
-    acts, galas and award ceremonies, parties and festivals.
+  - **People and Events**: family life and kids, weddings (getting ready,
+    ceremony, reception, details), the kind and style of portrait, concerts,
+    theater, galas and parties, and fashion shows, backstage and clothing.
+  - **Nature and Animals**: birds and other wildlife, sea life, insects,
+    flowers, landscapes (volcanoes, lava, coast, waterfalls), weather, and
+    dogs, cats and other pets.
+  - **Places and Travel**: skylines, architecture, churches, streets and
+    markets, landmarks, hotels, planes, ships and trains, beaches, and
+    meals, dishes, drinks, cooking and baking.
   - **Sports**: most team and individual sports (including roller derby),
     game moments, venues and fans.
-  - **Pets**: dogs, cats and other pets, alone or with people.
-  - **Food and Drink**: meals, dishes, sweets, drinks, cooking and baking.
-  - **Portraits**: the kind of portrait, its style (posed, candid, studio,
-    lighting), framing and expression.
   - **Cleanup**: finds screenshots, documents, receipts and other
     non-photos, plus duds (blurry, very dark or accidental shots). Ordinary
     photos get plain labels like "child" or "landscape". Sort by the top
@@ -371,7 +362,7 @@ change the scores, and the cached label embeddings are still used. If the
 same label appears twice with different mappings, the first one is used and
 the app prints a warning (in `Klassifier.log`). A mapping with an empty
 name, like `bird =>` or `bird => Wildlife >> Bird`, is an error that names
-the file and line. The **Nature** preset maps its birds and animals this way, as
+the file and line. The **Nature and Animals** preset maps its birds and animals this way, as
 an example. Hints can't have mappings.
 
 Labels the model sees as the same (`Makeup` in a preset and `makeup` as a hint)
