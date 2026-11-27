@@ -2,6 +2,7 @@
 // selected one's text on the right, editable for the user's own and saved as it's typed.
 // Opened from the Classify Photos dialog. See src/bin/klassifier-ui/presets_window.rs.
 import { Button, CheckBox, LineEdit, ListView, ScrollView, TextEdit } from "std-widgets.slint";
+import { Tip } from "tip.slint";
 
 export struct PresetRow {
     name: string,
@@ -60,6 +61,14 @@ component IconButton inherits Rectangle {
             root.clicked();
         }
     }
+
+    // Above the button: the list toolbar is at the bottom of the window.
+    Tip {
+        x: 0;
+        y: -self.height - 4px;
+        text: root.label;
+        hovering: touch.has-hover;
+    }
 }
 
 export component PresetsWindow inherits Window {
@@ -100,6 +109,8 @@ export component PresetsWindow inherits Window {
     callback show-in-menu(bool);
     // A new name that name-problem allows.
     callback rename(string);
+    // The selected built-in is in the Classify Photos menu (its "Show in menu" box).
+    in-out property <bool> shown-in-menu;
     // Why the edits can't be saved, for ask-unsaved.
     in property <string> unsaved-reason;
     // To ask-unsaved: 0 Keep Editing, 1 Discard Changes.
@@ -202,14 +213,14 @@ export component PresetsWindow inherits Window {
                         spacing: 6px;
                         alignment: start;
                         IconButton {
-                            label: "New";
+                            label: "New preset";
                             commands: "M 6 1 L 6 11 M 1 6 L 11 6";
                             clicked => {
                                 root.new();
                             }
                         }
                         IconButton {
-                            label: "Duplicate";
+                            label: "Duplicate preset";
                             // Two overlapping squares.
                             commands: "M 4 1 L 11 1 L 11 8 L 4 8 Z M 1 4 L 1 11 L 8 11 L 8 8";
                             clicked => {
@@ -217,7 +228,7 @@ export component PresetsWindow inherits Window {
                             }
                         }
                         IconButton {
-                            label: "Delete";
+                            label: "Delete preset";
                             commands: "M 2 6 L 10 6";
                             enabled: !root.current.builtin && root.presets.length > 0;
                             clicked => {
@@ -291,7 +302,9 @@ export component PresetsWindow inherits Window {
                         }
                         if root.current.builtin: CheckBox {
                             text: "Show in menu";
-                            checked: !root.current.hidden;
+                            // Two-way: a click would break a one-way binding, and the box would
+                            // then keep its state when another preset is selected.
+                            checked <=> root.shown-in-menu;
                             toggled => {
                                 root.show-in-menu(self.checked);
                             }

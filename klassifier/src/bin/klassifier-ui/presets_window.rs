@@ -89,6 +89,8 @@ fn show(ui: &PresetsWindow, state: &mut State, index: usize) {
         None => String::new(),
     };
     ui.set_locked(state.locked);
+    let shown = state.presets.get(state.selected).is_some_and(|p| !presets::is_hidden(p, &state.hidden));
+    ui.set_shown_in_menu(shown);
     ui.set_original_text(text.as_str().into());
     ui.set_edit_text(text.into());
 }
@@ -326,7 +328,10 @@ pub fn build(input: ManageInput, on_close: impl FnOnce(ManageClosed) + 'static) 
                 state.hidden = presets::read_hidden(&state.user_dir);
                 set_rows(&state);
             }
-            Err(e) => ui.set_error(format!("Can't change whether {} is in the menu: {e}", preset.name).into()),
+            Err(e) => {
+                ui.set_shown_in_menu(!shown);
+                ui.set_error(format!("Can't change whether {} is in the menu: {e}", preset.name).into());
+            }
         }
     });
     let (weak, s) = (ui.as_weak(), shared.clone());

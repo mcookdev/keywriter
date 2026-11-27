@@ -2,6 +2,7 @@
 // entry is checked as it is typed; Classify stays disabled while there is a problem.
 // See src/bin/klassifier-ui/main.rs.
 import { Button, CheckBox, LineEdit } from "std-widgets.slint";
+import { Tip } from "tip.slint";
 
 // A dropdown for the keyword presets. Its list is a native Windows menu, which (unlike Slint's
 // ComboBox popup) can extend past the dialog: the dialog is too short for a long list.
@@ -79,6 +80,14 @@ component ManageButton inherits Rectangle {
     accessible-label: "Open the Keyword Presets Manager";
     accessible-action-default => {
         root.clicked();
+    }
+
+    // To the left, over the menu (drawn before it).
+    Tip {
+        x: -self.width - 6px;
+        y: (root.height - self.height) / 2;
+        text: "Keyword Presets Manager";
+        hovering: touch.has-hover;
     }
 
     // A list: three dots and lines.
