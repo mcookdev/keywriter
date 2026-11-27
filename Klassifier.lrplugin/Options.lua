@@ -59,7 +59,7 @@ end
 function Options.ask(context, photoCount)
 	local prefs = LrPrefs.prefsForPlugin()
 	local builtinDir, userDir = Options.builtinLabelSetDir(), Options.userLabelSetDir()
-	-- Made now so the folder button always has a folder to open. Not fatal: the button makes it too.
+	-- Made now for Manage Presets. Not fatal: saving a preset makes it too.
 	if not LrFileUtils.exists(userDir) and not LrFileUtils.createAllDirectories(userDir) then
 		logger:warn('Could not create ' .. userDir)
 	end

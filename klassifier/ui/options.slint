@@ -66,40 +66,6 @@ component SetPicker inherits Rectangle {
     }
 }
 
-// Opens the user's keyword presets folder, to add or change presets.
-component FolderButton inherits Rectangle {
-    callback clicked();
-    width: 32px;
-    min-height: 32px;
-    border-radius: 4px;
-    border-width: 1px;
-    border-color: #4a4a4a;
-    background: touch.pressed ? #444444 : touch.has-hover ? #383838 : #2d2d2d;
-    accessible-role: button;
-    accessible-label: "Open your keyword presets folder";
-    accessible-action-default => {
-        root.clicked();
-    }
-
-    // A folder outline.
-    Path {
-        width: 16px;
-        height: 13px;
-        viewbox-width: 16;
-        viewbox-height: 13;
-        commands: "M 1 2 L 1 12 L 15 12 L 15 3.5 L 7.5 3.5 L 6 1 L 2 1 Z";
-        stroke: #c8c8c8;
-        stroke-width: 1.2px;
-        fill: transparent;
-    }
-
-    touch := TouchArea {
-        clicked => {
-            root.clicked();
-        }
-    }
-}
-
 // Opens Manage Presets.
 component ManageButton inherits Rectangle {
     callback clicked();
@@ -148,7 +114,6 @@ export component OptionsWindow inherits Window {
     in-out property <int> set-index;
     // The preset menu is opening: list the presets again (files may have been added).
     callback refresh-sets();
-    callback open-folder();
     callback manage();
     // Manage Presets is open: this window takes no input.
     in property <bool> blocked;
@@ -226,11 +191,6 @@ export component OptionsWindow inherits Window {
                         ManageButton {
                             clicked => {
                                 root.manage();
-                            }
-                        }
-                        FolderButton {
-                            clicked => {
-                                root.open-folder();
                             }
                         }
                     }

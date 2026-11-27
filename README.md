@@ -273,17 +273,32 @@ nothing closer. The fix is to add a label that describes it.
   `QR Code`). Case and punctuation don't matter to the model, which
   lowercases every label and drops punctuation (`Close-Up` and `closeup` are
   the same label to it), so changing them never changes the scores.
-- **Your own presets** go in the `Klassifier Label Sets` folder in
-  Lightroom's app data folder (`~/Library/Application Support/Adobe/Lightroom/`
-  on macOS, `%APPDATA%\Adobe\Lightroom\` on Windows). The folder button next to
-  the **Keyword preset** menu opens it, and creates it the first time. Add or
-  edit files there at any time, even with the dialog open: the menu lists the
-  folder again each time it opens. Plugin updates leave this folder alone.
-  The menu lists the built-in presets first, then yours. Names are unique,
-  ignoring case: a file of yours named like a built-in preset (once the way
-  to change one) is renamed to `<name> (mine).txt`, so both are listed, and
-  if it was your remembered choice it stays selected. To change a built-in
-  preset, copy it into your folder under a new name and edit the copy.
+- **Manage Presets**, the list button next to the **Keyword preset** menu,
+  is where presets are made and changed. Classify Photos waits while it's
+  open, and its menu then selects the preset you were on.
+  - The list shows the built-in presets first, each with a lock, then
+    yours. Built-ins are read-only and can't be deleted: to change one,
+    duplicate it (**⧉**) and edit the copy. They keep getting the plugin's
+    updates.
+  - **+** makes a new preset, **⧉** copies the selected one ("General
+    copy"), and **−** deletes one of yours (it asks first).
+  - Click your preset's name to rename it. Names are unique, ignoring case,
+    and must work as file names on Windows and macOS; the window says why
+    one can't be used.
+  - Edit your preset's text on the right, in the same format as the files.
+    A mistake, like an empty keyword after `=>`, shows under the text with
+    its line number, and **Save** stays disabled until it's fixed.
+    **Revert** goes back to the saved text; Ctrl+S (Cmd+S on macOS) saves.
+  - Leaving unsaved changes (another preset, **+**, **⧉**, **Done**, Esc or
+    closing the window) asks to Save, Discard or Cancel.
+- **Your own presets** are plain `.txt` files in the `Klassifier Label Sets`
+  folder in Lightroom's app data folder
+  (`~/Library/Application Support/Adobe/Lightroom/` on macOS,
+  `%APPDATA%\Adobe\Lightroom\` on Windows), so they're easy to back up.
+  Plugin updates leave this folder alone. A file of yours named like a
+  built-in preset (once the way to change one) is renamed to
+  `<name> (mine).txt`, so both are listed, and if it was your remembered
+  choice it stays selected.
 - **The built-in presets** are in `Klassifier.lrplugin/label-sets/`, which is
   replaced with each plugin update. To ship a new built-in preset, add a file
   there and run `make deploy`. The plugin comes with:

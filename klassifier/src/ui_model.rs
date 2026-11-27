@@ -564,7 +564,7 @@ pub fn parse_hints(text: &str) -> Vec<&str> {
 /// there is at least one keyword preset to choose.
 pub fn options_problem(hints: &str, only_hints: bool, has_sets: bool) -> Option<String> {
     if !only_hints && !has_sets {
-        return Some("No keyword presets: add a .txt file to your presets folder (the folder button).".into());
+        return Some("No keyword presets: make one with Manage Presets (the button next to the menu).".into());
     }
     let hints = parse_hints(hints);
     if only_hints && hints.is_empty() {

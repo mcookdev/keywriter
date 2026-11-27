@@ -643,14 +643,6 @@ fn show_options(input: OptionsInput, screenshot_png: Option<&Path>, manage: bool
                 Err(e) => eprintln!("cannot open Manage Presets: {e:#}"),
             }
         });
-        let user_dir = input.user_dir.clone();
-        ui.on_open_folder(move || {
-            if let Err(e) = fs::create_dir_all(&user_dir) {
-                eprintln!("cannot create {}: {e}", user_dir.display());
-                return;
-            }
-            win::open_folder(&user_dir);
-        });
         ui.set_hints(input.hints.as_str().into());
         ui.set_only_hints(input.only_hints);
         ui.set_count(input.count as i32);

@@ -27,5 +27,5 @@ return {
 		},
 	},
 
-	VERSION = { major = 3, minor = 4, revision = 0, build = 69 },
+	VERSION = { major = 3, minor = 5, revision = 0, build = 70 },
 }

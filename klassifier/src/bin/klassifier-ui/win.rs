@@ -105,14 +105,6 @@ pub fn dark_menus() {
     platform::dark_menus();
 }
 
-/// Opens `dir` in the system's file browser (Finder, Explorer), without waiting for it.
-pub fn open_folder(dir: &std::path::Path) {
-    let Some(program) = platform::file_browser() else { return };
-    if let Err(e) = std::process::Command::new(program).arg(dir).spawn() {
-        eprintln!("cannot open {} with {program}: {e}", dir.display());
-    }
-}
-
 /// Where `window` is now, to open there next time; None if it is minimized.
 pub fn geometry(window: &slint::Window) -> Option<Geometry> {
     if window.is_minimized() {
